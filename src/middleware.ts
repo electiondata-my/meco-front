@@ -8,6 +8,7 @@ const ENGLISH_ONLY_PATHS = [
   "/console",
   "/map",
   "/data-catalogue",
+  "/mcp",
 ];
 
 export const onRequest = defineMiddleware(async ({ request }, next) => {

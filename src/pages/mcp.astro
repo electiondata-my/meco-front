@@ -1,0 +1,194 @@
+---
+import Layout from "@src/components/Layout/index.astro";
+
+const ENDPOINT = "https://mcp.electiondata.my/mcp";
+
+const json = (obj: unknown) => JSON.stringify(obj, null, 2);
+
+const clients: { name: string; steps: string; code?: string }[] = [
+  {
+    name: "Claude (claude.ai and Claude Desktop)",
+    steps: "Go to Settings, then Connectors, then Add custom connector. Name it ElectionData.MY and paste this URL:",
+    code: ENDPOINT,
+  },
+  {
+    name: "Claude Code",
+    steps: "Run this in your terminal:",
+    code: `claude mcp add --transport http electiondata ${ENDPOINT}`,
+  },
+  {
+    name: "Cursor",
+    steps: "Add this to ~/.cursor/mcp.json:",
+    code: json({ mcpServers: { electiondata: { url: ENDPOINT } } }),
+  },
+  {
+    name: "VS Code / GitHub Copilot",
+    steps: "Add this to .vscode/mcp.json in your project:",
+    code: json({ servers: { electiondata: { type: "http", url: ENDPOINT } } }),
+  },
+  {
+    name: "Gemini CLI",
+    steps: "Add this to ~/.gemini/settings.json:",
+    code: json({ mcpServers: { electiondata: { httpUrl: ENDPOINT } } }),
+  },
+  {
+    name: "ChatGPT",
+    steps: "Custom connectors are available through developer mode (Settings, then Apps & Connectors). Add a connector and point it at the same URL.",
+  },
+];
+
+const examples: { prompt: string; answer: string }[] = [
+  {
+    prompt: "Which GE-15 seat contains the point 3.139, 101.687?",
+    answer: "P.121 Lembah Pantai.",
+  },
+  {
+    prompt: "What were the three largest seats by area in GE-15, and who won them?",
+    answer: "Hulu Rajang (PRS), Baram (PDP) and Kinabatangan (UMNO).",
+  },
+  {
+    prompt: "Which seat had the highest turnout in GE-15?",
+    answer: "P.125 Putrajaya (86.2%), then Kuala Selangor (85.2%) and Kepala Batas (84.4%).",
+  },
+  {
+    prompt: "How has each party's vote share in Mas Gading changed since 1990?",
+    answer: "SNAP won GE-08 to GE-10, SPDP GE-11 to GE-13, and DAP GE-14 and GE-15 (55% in GE-15). The answer follows the seat through its renumbering from P.154 to P.166 to P.192.",
+  },
+  {
+    prompt: "Break down Johor SE-16 turnout by polling district.",
+    answer: "About 1,000 polling districts, with overall turnout of 68.7%.",
+  },
+];
+
+const data = [
+  "Every Parliament and DUN contest since 1955, including by-elections: candidate-level results and seat-level stats.",
+  "Saluran (polling stream) results for many elections.",
+  "Anonymised voter rolls, one per election.",
+  "Seat-level voter demographics by sex, age and ethnicity.",
+  "Live polling-day turnout by polling district, for recent elections.",
+  "Lookups for candidates, parties, coalitions and their successions, and the causes of by-elections.",
+  "Boundary maps for every delimitation since 1954, polling district boundaries for the current delimitation, and the 2026 Sarawak first proposal, with spatial functions.",
+];
+
+const tools: { name: string; does: string }[] = [
+  { name: "list_tables", does: "Lists the tables." },
+  { name: "describe_table", does: "Shows a table's columns and their valid values." },
+  { name: "query", does: "Runs one read-only SQL SELECT." },
+  { name: "search_candidates, search_parties, search_seats", does: "Finds candidates, parties or seats by name, tolerating partial names and small spelling differences." },
+];
+
+const h2 = "mb-4 mt-12 font-poppins text-[1.375rem] font-semibold text-txt-black-900";
+const p = "text-body-md leading-7 text-txt-black-700";
+const codeBox = "doc-code-block group relative overflow-hidden rounded-xl border border-otl-gray-200 bg-bg-washed";
+const codeInner = "overflow-x-auto p-4 pr-20 text-xs leading-relaxed";
+---
+
+<Layout
+  title="MCP server | ElectionData.MY"
+  description="Connect Claude, ChatGPT, Gemini, Copilot or Cursor to ElectionData.MY and ask questions about Malaysian elections in plain language. Free, with no API key."
+>
+  <div class="px-4.5 md:px-6">
+    <div class="mx-auto w-full max-w-3xl pb-24 pt-10 lg:pt-14">
+      <p class="mb-3 text-body-xs font-semibold uppercase tracking-widest text-txt-black-400">Tools</p>
+      <h1 class="mb-4 font-poppins text-[1.875rem] font-semibold leading-tight text-txt-black-900 sm:text-[2rem]">
+        MCP server
+      </h1>
+      <p class={p}>
+        Connect your AI assistant to ElectionData.MY and ask questions about Malaysian elections in plain language.
+        The assistant answers by running SQL on the same data that powers this site, so its numbers come from the
+        real results rather than from memory. It works with Claude, ChatGPT, Gemini, GitHub Copilot, Cursor and
+        any other client that supports remote MCP servers over Streamable HTTP.
+      </p>
+      <p class:list={[p, "mt-4"]}>
+        It's free and non-commercial. There's no API key, sign-up or login. Add this URL to your client:
+      </p>
+      <div class:list={[codeBox, "mt-4"]} data-copy={ENDPOINT}>
+        <div class={codeInner}><code class="whitespace-pre font-mono">{ENDPOINT}</code></div>
+      </div>
+
+      <h2 class={h2}>How to connect</h2>
+      <div class="flex flex-col gap-8">
+        {clients.map(({ name, steps, code }) => (
+          <section>
+            <h3 class="mb-2 text-body-md font-semibold text-txt-black-900">{name}</h3>
+            <p class="text-body-sm leading-6 text-txt-black-700">{steps}</p>
+            {code && (
+              <div class:list={[codeBox, "mt-3"]} data-copy={code}>
+                <div class={codeInner}><code class="whitespace-pre font-mono">{code}</code></div>
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+      <p class="mt-6 text-body-sm leading-6 text-txt-black-500">
+        Client menus change often. If yours looks different, look for the option to add a remote MCP server, which may be called a connector, and give it the URL above.
+      </p>
+
+      <h2 class={h2}>Things to ask</h2>
+      <p class:list={[p, "mb-5"]}>We checked each answer against the live data.</p>
+      <div class="flex flex-col gap-3">
+        {examples.map(({ prompt, answer }) => (
+          <div class="rounded-xl border border-otl-gray-200 p-4">
+            <p class="text-body-sm font-medium text-txt-black-900">“{prompt}”</p>
+            <p class="mt-1.5 text-body-sm leading-6 text-txt-black-500">{answer}</p>
+          </div>
+        ))}
+      </div>
+
+      <h2 class={h2}>What data it covers</h2>
+      <p class:list={[p, "mb-3"]}>
+        The same data as our public data lake. Results and voter data reach the server within about a minute of an update, and everything else within an hour:
+      </p>
+      <ul class="list-disc space-y-2 pl-5 text-body-md leading-7 text-txt-black-700">
+        {data.map((item) => <li>{item}</li>)}
+      </ul>
+      <p class:list={[p, "mt-4"]}>
+        With the boundary maps, any election's results can be put on a map. You can ask which seat contains a point,
+        which seats are largest by area, or for a seat's boundary as GeoJSON.
+      </p>
+
+      <h2 class={h2}>Tools the assistant gets</h2>
+      <div class="overflow-hidden rounded-xl border border-otl-gray-200">
+        <table class="w-full text-left text-body-sm">
+          <tbody>
+            {tools.map(({ name, does }) => (
+              <tr class="border-b border-otl-gray-200 last:border-b-0">
+                <td class="whitespace-nowrap px-4 py-3 align-top font-mono text-xs text-txt-black-900 max-sm:whitespace-normal">{name}</td>
+                <td class="px-4 py-3 text-txt-black-700">{does}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-4 text-body-sm leading-6 text-txt-black-700">
+        It also gets a guide (<code class="font-mono text-xs">edmy://guide</code>) that explains the quirks of the data, such as how to join tables and how seats are numbered.
+      </p>
+
+      <h2 class={h2}>Limits</h2>
+      <p class={p}>
+        Queries are read-only and can't read files or URLs. Each query returns at most 500 rows and about 256 KB,
+        and times out after 10 seconds. When the server is busy, it returns a busy error, and the assistant can simply try again.
+      </p>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      document.querySelectorAll(".doc-code-block[data-copy]").forEach(function (block) {
+        var code = block.getAttribute("data-copy") || "";
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Copy";
+        btn.className =
+          "absolute right-3 top-3 rounded-md border border-otl-gray-200 bg-bg-white px-2 py-1 font-sans text-xs text-txt-black-500 transition-colors hover:text-txt-black-900";
+        btn.addEventListener("click", function () {
+          navigator.clipboard.writeText(code).then(function () {
+            btn.textContent = "Copied!";
+            setTimeout(function () { btn.textContent = "Copy"; }, 1500);
+          });
+        });
+        block.appendChild(btn);
+      });
+    })();
+  </script>
+</Layout>
