@@ -67,10 +67,16 @@ const seatDisplay = commaIdx >= 0 ? seatName.slice(0, commaIdx) : seatName;
 const stateDisplay = commaIdx >= 0 ? seatName.slice(commaIdx + 2) : "";
 
 const seatTypeParlimen = type === "parlimen";
-// States whose DUN data is current as of the 16th state election (SE-16, 2026).
-const SE16_STATES = new Set(["jhr", "nsn", "mlk"]);
+// States whose DUN data comes from a state election roll, mapped to that election's label key.
+// Must match dun_rolls in meco-etl/api_seats_current.py; every other seat uses the GE-15 roll.
+const DUN_ROLL_LABEL: Record<string, string> = {
+  jhr: "voters_as_of_se16",
+  nsn: "voters_as_of_se16",
+  mlk: "voters_as_of_se16",
+  swk: "voters_as_of_se13",
+};
 const stateKey = StateKeyByName[stateDisplay];
-const votersAsOfKey = !seatTypeParlimen && SE16_STATES.has(stateKey) ? "voters_as_of_se16" : "voters_as_of";
+const votersAsOfKey = (!seatTypeParlimen && DUN_ROLL_LABEL[stateKey]) || "voters_as_of";
 const totalVoters = seatData.pyramid
   ? [...seatData.pyramid.male, ...seatData.pyramid.female].reduce((sum, n) => sum + n, 0)
   : 0;
