@@ -176,7 +176,7 @@ export default function EthnicityTurnoutChart({ ethnicity, time, benchmarkKey, g
       const fit = chart.legend.fit;
       chart.legend.fit = function () {
         fit.call(this);
-        this.height += 12;
+        this.height += 43;
       };
     },
   };
@@ -185,7 +185,10 @@ export default function EthnicityTurnoutChart({ ethnicity, time, benchmarkKey, g
     responsive: true,
     maintainAspectRatio: false,
     animation: false,
-    layout: { padding: { top: 24 } },
+    // Negative top padding lifts the legend so its row lines up with the HTML legend on the
+    // By Seat tab (legend items start labels.padding = 10px below this); the legend gap above
+    // is widened by the same 31px so the bars stay where they were.
+    layout: { padding: { top: -7 } },
     plugins: {
       legend: {
         position: "top" as const,

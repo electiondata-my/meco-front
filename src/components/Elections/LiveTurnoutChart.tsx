@@ -2,6 +2,7 @@ import "chart.js/auto";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Line } from "react-chartjs-2";
 import EthnicityTurnoutChart, { type EthnicityTurnout } from "./EthnicityTurnoutChart";
+import SeatTurnoutChart, { type SeatTurnout } from "./SeatTurnoutChart";
 
 // The live file is self-describing: `meta` carries the series keys, ethnic groups, the
 // projection cut-off and every label per locale, so the page needs no config or i18n keys.
@@ -18,6 +19,8 @@ type LiveStrings = {
   series: Record<string, string>;
   bars: Record<string, string>; // "current", plus the reference series key (e.g. "se12")
   groups: Record<string, string>;
+  by_seat?: string;
+  uncontested?: string;
 };
 
 type LiveMeta = {
@@ -25,6 +28,7 @@ type LiveMeta = {
   series: { reference: string; ge15: string; current: string; forecast: string };
   groups: string[];
   uncertain_groups: string[];
+  uncontested_seats?: string[];
   i18n: Record<string, LiveStrings>;
 };
 
@@ -33,6 +37,7 @@ type TurnoutData = {
   time: string[];
   meta: LiveMeta;
   ethnicity?: EthnicityTurnout | null;
+  seats?: SeatTurnout | null;
   [series: string]: unknown;
 };
 
@@ -106,7 +111,7 @@ export default function LiveTurnoutChart({ url, locale }: Props) {
   const endLabelsRef = useRef<Record<string, { text: string; color: string }>>({});
   const [data, setData] = useState<TurnoutData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [view, setView] = useState<"hourly" | "ethnicity">("ethnicity");
+  const [view, setView] = useState<"hourly" | "ethnicity" | "seat">("ethnicity");
 
   // Fetch in the browser and refresh every 5 minutes, matching the worker's write cadence.
   // A unique query per request bypasses the edge cache, which can serve stale copies
@@ -376,22 +381,35 @@ export default function LiveTurnoutChart({ url, locale }: Props) {
     { color: se15Color, dashed: false, name: refAnnotation, value: pct(se15Val) },
   ];
 
-  // The ethnicity estimate can be missing from a run; hide the toggle and fall back to hourly.
+  // The ethnicity and seat estimates can be missing from a run; hide their tabs and fall back to hourly.
   const ethnicity = data.ethnicity ?? null;
-  const showEthnicity = view === "ethnicity" && ethnicity != null;
+  const seats = data.seats && data.meta.uncontested_seats && t.by_seat ? data.seats : null;
+  const showProjected = !projectedFrom || (latest != null && latest.time >= projectedFrom);
+  const tabs = [
+    { key: "hourly" as const, label: t.hourly },
+    ...(ethnicity ? [{ key: "ethnicity" as const, label: t.by_ethnicity }] : []),
+    ...(seats ? [{ key: "seat" as const, label: t.by_seat as string }] : []),
+  ];
+  const activeView = tabs.some((tab) => tab.key === view) ? view : "hourly";
+  const showEthnicity = activeView === "ethnicity" && ethnicity != null;
   const toggleBtn = (active: boolean) =>
     `flex h-full items-center justify-center rounded-md px-3 text-body-sm font-medium transition-all ${
       active ? "border border-otl-gray-200 bg-bg-dialog-active text-txt-black-900 shadow-button" : "text-txt-black-500"
     }`;
-  const toggle = ethnicity && (
-    <div className="flex justify-center">
-      <div className="inline-grid h-[34px] grid-cols-2 rounded-lg bg-bg-washed p-0.5">
-        <button type="button" aria-pressed={!showEthnicity} onClick={() => setView("hourly")} className={toggleBtn(!showEthnicity)}>
-          {t.hourly}
-        </button>
-        <button type="button" aria-pressed={showEthnicity} onClick={() => setView("ethnicity")} className={toggleBtn(showEthnicity)}>
-          {t.by_ethnicity}
-        </button>
+  const toggle = tabs.length > 1 && (
+    <div className="flex justify-center pb-[5px]">
+      <div className="inline-grid h-[34px] grid-flow-col rounded-lg bg-bg-washed p-0.5">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            aria-pressed={activeView === tab.key}
+            onClick={() => setView(tab.key)}
+            className={toggleBtn(activeView === tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -408,14 +426,25 @@ export default function LiveTurnoutChart({ url, locale }: Props) {
       {title}
       {toggle}
       <div className="mx-auto w-full lg:w-3/4">
-        {showEthnicity && ethnicity ? (
+        {activeView === "seat" && seats ? (
+          <SeatTurnoutChart
+            seats={seats}
+            uncontested={data.meta.uncontested_seats ?? []}
+            benchmarkKey={refKey}
+            showProjected={showProjected}
+            time={latest?.time ?? null}
+            strings={{ now: t.now, final: t.bars.current, projected: t.projected, benchmark: t.bars[refKey], uncontested: t.uncontested ?? "" }}
+            nowColor={se16Color}
+            benchmarkColor={se15Color}
+          />
+        ) : showEthnicity && ethnicity ? (
           <EthnicityTurnoutChart
             ethnicity={ethnicity}
             time={latest?.time ?? null}
             benchmarkKey={refKey}
             groups={data.meta.groups}
             uncertainGroups={data.meta.uncertain_groups}
-            showProjected={!projectedFrom || (latest != null && latest.time >= projectedFrom)}
+            showProjected={showProjected}
             strings={{
               now: t.now,
               projected: t.projected,
