@@ -1,18 +1,13 @@
 import "chart.js/auto";
 import { Bar } from "react-chartjs-2";
 
-export type EthnicGroup = "malay" | "chinese" | "indian";
-// The feed also includes "other", which isn't charted but counts toward the electorate.
+// Groups vary by election (malay/chinese/indian for Melaka; five groups for Sarawak). Any
+// group in the feed but not charted (e.g. "other") still counts toward the electorate.
+// Each group may also carry the reference election's turnout under its series key (e.g. se12),
+// with `${key}_citable` false when that estimate failed out-of-sample validation.
 export type EthnicityTurnout = Record<
-  EthnicGroup | "other",
-  {
-    registered: number;
-    current: number;
-    projected: number | null;
-    ge15?: number | null;
-    // false when the GE-15 estimate failed out-of-sample validation.
-    ge15_citable?: boolean;
-  }
+  string,
+  { registered: number; current: number; projected: number | null } & Record<string, number | boolean | null | undefined>
 >;
 
 export interface EthnicityStrings {
@@ -21,28 +16,31 @@ export interface EthnicityStrings {
   note: string;
   shareOfVoters: string;
   se16: string;
-  ge15: string;
-  groups: Record<EthnicGroup, string>;
+  benchmark: string;
+  groups: Record<string, string>;
 }
 
 interface Props {
   ethnicity: EthnicityTurnout;
   time: string | null;
+  benchmarkKey: string; // reference election's key in each group, e.g. "se12"
+  groups: string[];
+  uncertainGroups: string[]; // asterisked and hatched
+  showProjected: boolean;
   strings: EthnicityStrings;
   dark: boolean;
   isMobile: boolean;
   height: number;
 }
 
-const GROUPS: EthnicGroup[] = ["malay", "chinese", "indian"];
 const AXIS_FONT_FAMILY =
   "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
 // Values arrive rounded to 1dp upstream, so toFixed(1) only pads, never re-rounds.
 const pct = (v: number) => `${v.toFixed(1)}%`;
-const GE15_COLOR = "#d7292f"; // matches GE15_COLOR in LiveTurnoutChart
+const NOW_COLOR = "#d7292f";
 
-// Diagonal-line fill for the less certain bars. Built lazily at draw time (needs a DOM).
+// Diagonal-line fill for projected and less certain bars. Built lazily at draw time (needs a DOM).
 const HATCH = 10;
 const hatchCache = new Map<string, CanvasPattern>();
 function hatch(color: string): CanvasPattern | string {
@@ -72,40 +70,46 @@ function hatch(color: string): CanvasPattern | string {
   return pattern;
 }
 
-export default function EthnicityTurnoutChart({ ethnicity, time, strings, dark, isMobile, height }: Props) {
+export default function EthnicityTurnoutChart({ ethnicity, time, benchmarkKey, groups: GROUPS, uncertainGroups, showProjected, strings, dark, isMobile, height }: Props) {
   const rgb = dark ? "255, 255, 255" : "0, 0, 0";
   const tickColor = dark ? "#A1A1AA" : "#52525B";
   const gridColor = dark ? "rgba(161, 161, 170, 0.10)" : "rgba(113, 113, 122, 0.08)";
-  const se16Color = `rgb(${rgb})`;
+  // Current election in red (solid now, hatched for the projection); the benchmark in black.
+  const se16Color = NOW_COLOR;
   const solid = GROUPS.map(() => se16Color);
-  const outline = GROUPS.map(() => `rgba(${rgb}, 0.85)`);
-  const fill = GROUPS.map(() => `rgba(${rgb}, 0.08)`);
-  // Less certain bars are hatched with an outline: Indian SE-16 (asterisked) and any GE-15
-  // estimate that isn't validated out of sample.
-  const se16Hatched = GROUPS.map((g) => g === "indian");
-  const ge15Hatched = GROUPS.map((g) => ethnicity[g].ge15_citable === false);
+  const benchmarkColor = `rgb(${rgb})`;
+  // Less certain bars are hatched with an outline: uncertain groups (asterisked) and any
+  // benchmark estimate that isn't validated out of sample.
+  const se16Hatched = GROUPS.map((g) => uncertainGroups.includes(g));
+  const benchmarkHatched = GROUPS.map((g) => ethnicity[g][`${benchmarkKey}_citable`] === false);
   const barFill = (color: string, hatched: boolean[]) => (c: { dataIndex: number }) =>
     hatched[c.dataIndex] ? hatch(color) : color;
   const barBorder = (hatched: boolean[]) => hatched.map((h) => (h ? 1.5 : 0));
 
-  // projected is null from 18:00 onward, when the projection no longer applies.
-  const hasProjection = GROUPS.every((g) => ethnicity[g].projected != null);
+  // projected is null once polls close, when the projection no longer applies.
+  const pollsOpen = GROUPS.every((g) => ethnicity[g].projected != null);
+  // Before the election's cut-off the projection hasn't settled, so it isn't shown.
+  const hasProjection = pollsOpen && showProjected;
 
-  // Two-line x-axis label: group name, then its share of the whole electorate.
+  // Two-line x-axis label: group name, then its share of the whole electorate. On mobile only
+  // the first group spells out "of voters"; the rest show just the percentage.
   const electorate = Object.values(ethnicity).reduce((sum, e) => sum + e.registered, 0);
-  const labels = GROUPS.map((g) => [
-    g === "indian" ? `${strings.groups[g]}*` : strings.groups[g],
-    `(${strings.shareOfVoters.replace("{{share}}", `${((ethnicity[g].registered / electorate) * 100).toFixed(1)}%`)})`,
-  ]);
+  const labels = GROUPS.map((g, i) => {
+    const share = `${((ethnicity[g].registered / electorate) * 100).toFixed(1)}%`;
+    return [
+      uncertainGroups.includes(g) ? `${strings.groups[g]}*` : strings.groups[g],
+      `(${isMobile && i > 0 ? share : strings.shareOfVoters.replace("{{share}}", share)})`,
+    ];
+  });
 
-  const hasGe15 = GROUPS.every((g) => ethnicity[g].ge15 != null);
-  const ge15Colors = GROUPS.map(() => GE15_COLOR);
+  const hasBenchmark = GROUPS.every((g) => typeof ethnicity[g][benchmarkKey] === "number");
+  const benchmarkColors = GROUPS.map(() => benchmarkColor);
 
   // valueColors is read by valueLabelPlugin; Chart.js ignores the extra key.
   const datasets = [
     {
-      // After polls close there's no projection, so "Now (18:00)" is the final SE-16 figure.
-      label: hasProjection ? (time ? `${strings.now} (${time})` : strings.now) : strings.se16,
+      // After polls close there's no projection, so the current figure is the final one.
+      label: pollsOpen ? (time ? `${strings.now} (${time})` : strings.now) : strings.se16,
       data: GROUPS.map((g) => ethnicity[g].current),
       backgroundColor: barFill(se16Color, se16Hatched),
       borderColor: solid,
@@ -117,23 +121,22 @@ export default function EthnicityTurnoutChart({ ethnicity, time, strings, dark, 
           {
             label: strings.projected,
             data: GROUPS.map((g) => ethnicity[g].projected),
-            backgroundColor: fill,
-            borderColor: outline,
-            borderWidth: 2,
-            borderDash: [6, 4],
+            backgroundColor: barFill(se16Color, GROUPS.map(() => true)),
+            borderColor: solid,
+            borderWidth: 1.5,
             valueColors: solid,
           },
         ]
       : []),
-    ...(hasGe15
+    ...(hasBenchmark
       ? [
           {
-            label: strings.ge15,
-            data: GROUPS.map((g) => ethnicity[g].ge15),
-            backgroundColor: barFill(GE15_COLOR, ge15Hatched),
-            borderColor: ge15Colors,
-            borderWidth: barBorder(ge15Hatched),
-            valueColors: ge15Colors,
+            label: strings.benchmark,
+            data: GROUPS.map((g) => ethnicity[g][benchmarkKey] as number),
+            backgroundColor: barFill(benchmarkColor, benchmarkHatched),
+            borderColor: benchmarkColors,
+            borderWidth: barBorder(benchmarkHatched),
+            valueColors: benchmarkColors,
           },
         ]
       : []),
@@ -149,7 +152,7 @@ export default function EthnicityTurnoutChart({ ethnicity, time, strings, dark, 
     }) {
       const { ctx } = chart;
       ctx.save();
-      ctx.font = `600 ${isMobile ? 11 : 13}px ${AXIS_FONT_FAMILY}`;
+      ctx.font = `600 ${isMobile ? 9 : 13}px ${AXIS_FONT_FAMILY}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       chart.data.datasets.forEach((dataset, di) => {
@@ -198,7 +201,7 @@ export default function EthnicityTurnoutChart({ ethnicity, time, strings, dark, 
     scales: {
       x: {
         grid: { display: false },
-        ticks: { color: tickColor, font: { family: AXIS_FONT_FAMILY, size: isMobile ? 12 : 14, weight: 500 } },
+        ticks: { color: tickColor, font: { family: AXIS_FONT_FAMILY, size: isMobile ? 10 : 14, weight: 500 } },
       },
       y: {
         beginAtZero: true,

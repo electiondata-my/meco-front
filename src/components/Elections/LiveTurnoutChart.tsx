@@ -1,38 +1,53 @@
 import "chart.js/auto";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Line } from "react-chartjs-2";
-import EthnicityTurnoutChart, { type EthnicityStrings, type EthnicityTurnout } from "./EthnicityTurnoutChart";
+import EthnicityTurnoutChart, { type EthnicityTurnout } from "./EthnicityTurnoutChart";
+
+// The live file is self-describing: `meta` carries the series keys, ethnic groups, the
+// projection cut-off and every label per locale, so the page needs no config or i18n keys.
+type LiveStrings = {
+  title: string;
+  time: string;
+  as_of: string;
+  hourly: string;
+  by_ethnicity: string;
+  now: string;
+  projected: string;
+  share_of_voters: string;
+  note: string;
+  series: Record<string, string>;
+  bars: Record<string, string>; // "current", plus the reference series key (e.g. "se12")
+  groups: Record<string, string>;
+};
+
+type LiveMeta = {
+  projected_from: string | null; // hide the ethnicity projection before this HH:MM (MYT)
+  series: { reference: string; ge15: string; current: string; forecast: string };
+  groups: string[];
+  uncertain_groups: string[];
+  i18n: Record<string, LiveStrings>;
+};
 
 type TurnoutData = {
   latest: { time: string; turnout: number; timestamp: string } | null;
   time: string[];
-  se15: (number | null)[];
-  ge15: (number | null)[];
-  se16: (number | null)[];
-  se16_forecast: (number | null)[];
+  meta: LiveMeta;
   ethnicity?: EthnicityTurnout | null;
+  [series: string]: unknown;
 };
 
 interface Props {
   url: string;
-  children: ReactNode; // section title, rendered by the Astro page
-  caption: string;
-  timeLabel: string;
-  asOfPrefix: string;
-  se15Annotation: string;
-  ge15Annotation: string;
-  se16Annotation: string;
-  forecastPrefix: string;
-  hourlyLabel: string;
-  byEthnicityLabel: string;
-  ethnicityStrings: EthnicityStrings;
+  locale: string;
 }
 
-const GE15_COLOR = "#d7292f";
-const SE15_LIGHT = "#031a93";
-const SE15_DARK = "#7c9cff";
-const SE16_LIGHT = "#000000";
-const SE16_DARK = "#ffffff";
+// Today in red (dashed for the forecast), the reference election in black, GE-15 in blue.
+// The ethnicity bars use the same scheme.
+const NOW_COLOR = "#d7292f";
+const REF_LIGHT = "#000000";
+const REF_DARK = "#ffffff";
+const GE15_LIGHT = "#031a93";
+const GE15_DARK = "#7c9cff";
 const AXIS_FONT_FAMILY =
   "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 const MOBILE_CHART_HEIGHT = 380;
@@ -68,20 +83,20 @@ function useDarkMode() {
   return dark;
 }
 
-export default function LiveTurnoutChart({
-  url,
-  children,
-  caption,
-  timeLabel,
-  asOfPrefix,
-  se15Annotation,
-  ge15Annotation,
-  se16Annotation,
-  forecastPrefix,
-  hourlyLabel,
-  byEthnicityLabel,
-  ethnicityStrings,
-}: Props) {
+// Italicise "Live" in the Malay title ("Peratus Keluar Live"), where it's a loanword.
+function renderTitle(title: string, locale: string) {
+  if (!locale.startsWith("ms") || !title.includes("Live")) return title;
+  const [before, after] = title.split("Live");
+  return (
+    <>
+      {before}
+      <em>Live</em>
+      {after}
+    </>
+  );
+}
+
+export default function LiveTurnoutChart({ url, locale }: Props) {
   const [isMobile, setIsMobile] = useState(false);
   const dark = useDarkMode();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -148,15 +163,16 @@ export default function LiveTurnoutChart({
   if (!data && failed) return null;
 
   const latest = data?.latest ?? null;
-  const asOfLabel = latest ? `(${pct(latest.turnout)} ${asOfPrefix} ${latest.time})` : "";
+  const t = data ? data.meta.i18n[locale] ?? data.meta.i18n["en-GB"] : null;
+  const asOfLabel = latest && t ? `(${pct(latest.turnout)} ${t.as_of} ${latest.time})` : "";
   const title = (
     <h4 className="text-center font-heading text-heading-2xs font-bold">
-      {children}
+      {t ? renderTitle(t.title, locale) : "\u00a0"}
       {asOfLabel && <span className="font-normal"> {asOfLabel}</span>}
     </h4>
   );
 
-  if (!data) {
+  if (!data || !t) {
     return (
       <div className="space-y-6">
         {title}
@@ -165,21 +181,29 @@ export default function LiveTurnoutChart({
     );
   }
 
-  const se15Color = dark ? SE15_DARK : SE15_LIGHT;
-  const se16Color = dark ? SE16_DARK : SE16_LIGHT;
+  const se15Color = dark ? REF_DARK : REF_LIGHT;
+  const se16Color = NOW_COLOR;
+  const ge15Color = dark ? GE15_DARK : GE15_LIGHT;
   const tickColor = dark ? "#A1A1AA" : "#52525B";
   const gridColor = dark ? "rgba(161, 161, 170, 0.10)" : "rgba(113, 113, 122, 0.08)";
 
-  const ge15Val = lastValue(data.ge15);
-  const se15Val = lastValue(data.se15);
-  // From 18:00 the forecast goes null (polls closed), so label the actual SE-16 line instead.
-  const hasForecast = lastValueIndex(data.se16_forecast) > lastValueIndex(data.se16);
-  const se16EndKey = hasForecast ? "se16_forecast" : "se16";
-  const se16EndName = hasForecast ? forecastPrefix : se16Annotation;
-  const se16EndVal = lastValue(hasForecast ? data.se16_forecast : data.se16);
+  const { reference: refKey, ge15: ge15Key, current: nowKey, forecast: forecastKey } = data.meta.series;
+  const refAnnotation = t.series[refKey];
+  const ge15Annotation = t.series[ge15Key];
+  const nowAnnotation = t.series[nowKey];
+  const forecastPrefix = t.series[forecastKey];
+  const projectedFrom = data.meta.projected_from;
+  const series = (key: string) => data[key] as (number | null)[];
+  const ge15Val = lastValue(series(ge15Key));
+  const se15Val = lastValue(series(refKey));
+  // Once polls close the forecast goes null, so label the actual current-election line instead.
+  const hasForecast = lastValueIndex(series(forecastKey)) > lastValueIndex(series(nowKey));
+  const se16EndKey = hasForecast ? forecastKey : nowKey;
+  const se16EndName = hasForecast ? forecastPrefix : nowAnnotation;
+  const se16EndVal = lastValue(series(se16EndKey));
 
   const ge15Text = `${ge15Annotation}: ${pct(ge15Val)}`;
-  const se15Text = `${se15Annotation}: ${pct(se15Val)}`;
+  const se15Text = `${refAnnotation}: ${pct(se15Val)}`;
   const se16EndText = `${se16EndName}: ${pct(se16EndVal)}`;
 
   const lineBase = {
@@ -193,13 +217,13 @@ export default function LiveTurnoutChart({
   const chartData = {
     labels: data.time,
     datasets: [
-      { ...lineBase, label: "se15", data: data.se15, borderColor: se15Color, backgroundColor: se15Color },
-      { ...lineBase, label: "ge15", data: data.ge15, borderColor: GE15_COLOR, backgroundColor: GE15_COLOR },
-      { ...lineBase, label: "se16", data: data.se16, borderColor: se16Color, backgroundColor: se16Color },
+      { ...lineBase, label: refKey, data: series(refKey), borderColor: se15Color, backgroundColor: se15Color },
+      { ...lineBase, label: ge15Key, data: series(ge15Key), borderColor: ge15Color, backgroundColor: ge15Color },
+      { ...lineBase, label: nowKey, data: series(nowKey), borderColor: se16Color, backgroundColor: se16Color },
       {
         ...lineBase,
-        label: "se16_forecast",
-        data: data.se16_forecast,
+        label: forecastKey,
+        data: series(forecastKey),
         borderColor: se16Color,
         backgroundColor: se16Color,
         borderDash: [6, 6],
@@ -209,8 +233,8 @@ export default function LiveTurnoutChart({
 
   // Each series is direct-labelled in the right margin, aligned to its line's endpoint.
   endLabelsRef.current = {
-    ge15: { text: ge15Text, color: GE15_COLOR },
-    se15: { text: se15Text, color: se15Color },
+    [ge15Key]: { text: ge15Text, color: ge15Color },
+    [refKey]: { text: se15Text, color: se15Color },
     [se16EndKey]: { text: se16EndText, color: se16Color },
   };
 
@@ -277,14 +301,14 @@ export default function LiveTurnoutChart({
     },
   };
 
-  // Tooltip: single "Jul 2026" line (dedupe se16 actual vs forecast at the join),
-  // ordered Jul 2026 → ge15 → se15.
-  const tooltipRank: Record<string, number> = { ge15: 0, se16: 1, se16_forecast: 1, se15: 2 };
+  // Tooltip: single current-election line (dedupe actual vs forecast at the join),
+  // ordered ge15 → current → reference.
+  const tooltipRank: Record<string, number> = { [ge15Key]: 0, [nowKey]: 1, [forecastKey]: 1, [refKey]: 2 };
   const tooltipName: Record<string, string> = {
-    se15: se15Annotation,
-    ge15: ge15Annotation,
-    se16: se16Annotation,
-    se16_forecast: forecastPrefix,
+    [refKey]: refAnnotation,
+    [ge15Key]: ge15Annotation,
+    [nowKey]: nowAnnotation,
+    [forecastKey]: forecastPrefix,
   };
 
   const chartOptions = {
@@ -304,7 +328,7 @@ export default function LiveTurnoutChart({
           (tooltipRank[a.dataset.label ?? ""] ?? 9) - (tooltipRank[b.dataset.label ?? ""] ?? 9),
         filter: (ctx: { dataset: { label?: string }; dataIndex: number; parsed: { y: number | null } }) => {
           if (ctx.parsed.y == null) return false;
-          if (ctx.dataset.label === "se16_forecast" && data.se16[ctx.dataIndex] != null) return false;
+          if (ctx.dataset.label === forecastKey && series(nowKey)[ctx.dataIndex] != null) return false;
           return true;
         },
         callbacks: {
@@ -347,9 +371,9 @@ export default function LiveTurnoutChart({
 
   // On mobile the end-of-line labels can't fit, so use a compact legend instead.
   const legendItems = [
-    { color: GE15_COLOR, dashed: false, name: ge15Annotation, value: pct(ge15Val) },
+    { color: ge15Color, dashed: false, name: ge15Annotation, value: pct(ge15Val) },
     { color: se16Color, dashed: hasForecast, name: se16EndName, value: pct(se16EndVal) },
-    { color: se15Color, dashed: false, name: se15Annotation, value: pct(se15Val) },
+    { color: se15Color, dashed: false, name: refAnnotation, value: pct(se15Val) },
   ];
 
   // The ethnicity estimate can be missing from a run; hide the toggle and fall back to hourly.
@@ -363,20 +387,20 @@ export default function LiveTurnoutChart({
     <div className="flex justify-center">
       <div className="inline-grid h-[34px] grid-cols-2 rounded-lg bg-bg-washed p-0.5">
         <button type="button" aria-pressed={!showEthnicity} onClick={() => setView("hourly")} className={toggleBtn(!showEthnicity)}>
-          {hourlyLabel}
+          {t.hourly}
         </button>
         <button type="button" aria-pressed={showEthnicity} onClick={() => setView("ethnicity")} className={toggleBtn(showEthnicity)}>
-          {byEthnicityLabel}
+          {t.by_ethnicity}
         </button>
       </div>
     </div>
   );
 
   const tableSeries = [
-    { label: ge15Annotation, values: data.ge15 },
-    { label: se15Annotation, values: data.se15 },
-    { label: se16Annotation, values: data.se16 },
-    { label: forecastPrefix, values: data.se16_forecast },
+    { label: ge15Annotation, values: series(ge15Key) },
+    { label: refAnnotation, values: series(refKey) },
+    { label: nowAnnotation, values: series(nowKey) },
+    { label: forecastPrefix, values: series(forecastKey) },
   ];
 
   return (
@@ -388,7 +412,19 @@ export default function LiveTurnoutChart({
           <EthnicityTurnoutChart
             ethnicity={ethnicity}
             time={latest?.time ?? null}
-            strings={ethnicityStrings}
+            benchmarkKey={refKey}
+            groups={data.meta.groups}
+            uncertainGroups={data.meta.uncertain_groups}
+            showProjected={!projectedFrom || (latest != null && latest.time >= projectedFrom)}
+            strings={{
+              now: t.now,
+              projected: t.projected,
+              note: t.note,
+              shareOfVoters: t.share_of_voters,
+              se16: t.bars.current,
+              benchmark: t.bars[refKey],
+              groups: t.groups,
+            }}
             dark={dark}
             isMobile={isMobile}
             height={chartHeight}
@@ -428,10 +464,10 @@ export default function LiveTurnoutChart({
 
       {/* Machine-readable copy of the chart data (canvas isn't scrapeable) */}
       <table className="sr-only">
-        <caption>{caption} {asOfLabel}</caption>
+        <caption>{t.title} {asOfLabel}</caption>
         <thead>
           <tr>
-            <th>{timeLabel}</th>
+            <th>{t.time}</th>
             {tableSeries.map((s) => <th key={s.label}>{s.label}</th>)}
           </tr>
         </thead>

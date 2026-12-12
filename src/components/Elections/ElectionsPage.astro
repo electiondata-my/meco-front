@@ -224,16 +224,16 @@ const pageTitle = `${electionDisplay} (${stateName}) | ElectionData.MY`;
 // completed elections. Intentionally untranslated — "TBC" has no Malay equivalent.
 const pendingLabel = "TBC";
 
-// Live voter turnout section (Melaka SE-16 only). Hides itself on the first build after a
-// seat is declared, using the same seats_won signal as the overview table's TBC row.
-const seatsDeclared = table.reduce((n, p) => n + p.seats_won, 0);
-const showLiveTurnout = stateCode === "mlk" && electionName === "SE-16" && seatsDeclared === 0;
-const liveTurnoutUrl = `${apiBase}/elections/live_turnout_mlk_se16.json`;
-const se15Annotation = isMalay ? "PRN-15" : "SE-15";
-const ge15Annotation = isMalay ? "PRU-15" : "GE-15";
-const se16Annotation = isMalay ? "PRN-16" : "SE-16";
-const forecastPrefix = isMalay ? "PRN-16 (unjuran)" : "SE-16 (forecast)";
-const asOfPrefix = isMalay ? "setakat" : "as of";
+// Live voter turnout section. The file carries its own settings and labels in `meta`, so the
+// page only maps the election to its file. Hides itself on the first build after a contested seat
+// is declared; uncontested seats are won on nomination day, so they don't count.
+const LIVE_TURNOUT_FILES: Record<string, string> = {
+  "swk:SE-13": "live_turnout_swk_se13.json",
+};
+const seatsDeclared = seats.filter((s) => s.party && s.n_candidates !== 1).length;
+const liveTurnoutFile = LIVE_TURNOUT_FILES[`${stateCode}:${electionName}`];
+const showLiveTurnout = liveTurnoutFile != null && seatsDeclared === 0;
+const liveTurnoutUrl = `${apiBase}/elections/${liveTurnoutFile}`;
 
 function numFmt(n: number | null | undefined, dp = 0): string {
   if (n == null) return "—";
@@ -622,44 +622,10 @@ const analysisTableMobileMinWidth = `${analysisColumnSpecs.reduce((sum, column) 
   <div class="mx-auto flex w-full flex-col px-4.5 pb-16 md:px-6">
     <div class="mx-auto flex w-full max-w-screen-xl flex-col">
 
-    <!-- Section 0: Live voter turnout (Melaka SE-16 only) -->
+    <!-- Section 0: Live voter turnout (elections in LIVE_TURNOUT_FILES only) -->
     {showLiveTurnout && (
       <section data-scroll-anchor="live-turnout" class="pb-8 pt-4 lg:pb-10 lg:pt-5">
-        <LiveTurnoutChart
-          client:load
-          url={liveTurnoutUrl}
-          caption={e("live_voter_turnout") || "Live Voter Turnout"}
-          timeLabel={c("time") || "Time"}
-          asOfPrefix={asOfPrefix}
-          se15Annotation={se15Annotation}
-          ge15Annotation={ge15Annotation}
-          se16Annotation={se16Annotation}
-          forecastPrefix={forecastPrefix}
-          hourlyLabel={e("live_turnout.hourly")}
-          byEthnicityLabel={e("live_turnout.by_ethnicity")}
-          ethnicityStrings={{
-            now: e("live_turnout.now"),
-            projected: e("live_turnout.projected"),
-            note: e("live_turnout.ethnicity_note"),
-            shareOfVoters: e("live_turnout.share_of_voters"),
-            se16: `${se16Annotation} (2026)`,
-            ge15: `${ge15Annotation} (2022)`,
-            groups: {
-              malay: e("live_turnout.ethnic_groups.malay"),
-              chinese: e("live_turnout.ethnic_groups.chinese"),
-              indian: e("live_turnout.ethnic_groups.indian"),
-            },
-          }}
-        >
-          {(() => {
-            const title = e("live_voter_turnout") || "Live Voter Turnout";
-            if (isMalay && title.includes("Live")) {
-              const [before, after] = title.split("Live");
-              return <Fragment>{before}<em>Live</em>{after}</Fragment>;
-            }
-            return title;
-          })()}
-        </LiveTurnoutChart>
+        <LiveTurnoutChart client:load url={liveTurnoutUrl} locale={locale} />
       </section>
     )}
 
