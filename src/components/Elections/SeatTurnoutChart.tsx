@@ -71,7 +71,7 @@ export default function SeatTurnoutChart({
         </span>
       </div>
 
-      <ul className="gap-x-8 md:columns-2 xl:columns-3">
+      <ul className="gap-x-8 md:columns-2 lg:columns-3">
         {names.map((name) => {
           const s = seats[name];
           if (!s) {

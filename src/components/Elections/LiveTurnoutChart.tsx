@@ -425,7 +425,7 @@ export default function LiveTurnoutChart({ url, locale }: Props) {
     <div className="space-y-6">
       {title}
       {toggle}
-      <div className="mx-auto w-full lg:w-3/4">
+      <div className={`mx-auto w-full ${activeView === "seat" ? "" : "lg:w-3/4"}`}>
         {activeView === "seat" && seats ? (
           <SeatTurnoutChart
             seats={seats}
