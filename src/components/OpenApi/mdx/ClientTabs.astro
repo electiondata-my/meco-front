@@ -1,0 +1,41 @@
+---
+import { CLIENT_ICONS } from "./clientIcons";
+/**
+ * Tabs whose panels hold any MDX (steps, code), rendered on the server so every panel is in the page;
+ * the first shows until another tab is picked. Panels are ClientTab, each naming its own tab.
+ */
+const html = await Astro.slots.render("default");
+const tabs = [...html.matchAll(/data-tab-label="([^"]*)" data-tab-icon="([^"]*)"/g)].map((m) => ({ label: m[1]!, icon: CLIENT_ICONS[m[2]!] }));
+// Every panel but the first starts hidden
+let n = 0;
+const panels = html.replace(/<div role="tabpanel"/g, (tag) => (n++ ? `${tag} hidden` : tag));
+---
+<div data-client-tabs class="my-4 overflow-hidden rounded-xl border border-otl-gray-200">
+  <div role="tablist" class="flex flex-wrap border-b border-otl-gray-200 bg-bg-washed">
+    {tabs.map(({ label, icon }, i) => (
+      <button
+        type="button"
+        role="tab"
+        aria-selected={i === 0 ? "true" : "false"}
+        class="flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-body-xs font-medium text-txt-black-500 transition-colors hover:text-txt-black-700 aria-selected:border-txt-danger aria-selected:text-txt-danger"
+      >
+        {icon && <span class="h-4 w-4 shrink-0 [&>svg]:h-full [&>svg]:w-full" set:html={icon} />}
+        <span set:html={label} />
+      </button>
+    ))}
+  </div>
+  <Fragment set:html={panels} />
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-client-tabs]").forEach((root) => {
+    const tabs = [...root.querySelectorAll<HTMLElement>(":scope > [role=tablist] > [role=tab]")];
+    const panels = [...root.querySelectorAll<HTMLElement>(":scope > [role=tabpanel]")];
+    tabs.forEach((tab, i) =>
+      tab.addEventListener("click", () => {
+        tabs.forEach((t, j) => t.setAttribute("aria-selected", String(i === j)));
+        panels.forEach((p, j) => (p.hidden = i !== j));
+      }),
+    );
+  });
+</script>

@@ -1,6 +1,6 @@
 import { FunctionComponent, useState, useEffect } from "react";
 import { Transition } from "@headlessui/react";
-import { NAV_SECTIONS } from "@tools/openapi/config";
+import { NAV_SECTIONS, type NavSection } from "@tools/openapi/config";
 import {
   ChevronDownIcon,
   XMarkIcon,
@@ -50,13 +50,17 @@ function clx(...classes: (string | boolean | undefined)[]) {
 
 interface SidebarContentProps {
   currentPath: string;
+  sections?: NavSection[];
   onClose?: () => void;
 }
 
-const SidebarContent: FunctionComponent<SidebarContentProps> = ({ currentPath, onClose }) => {
+// A page outside the API docs (the MCP server's) passes its own sections; it then gets
+// no API Console link.
+const SidebarContent: FunctionComponent<SidebarContentProps> = ({ currentPath, sections, onClose }) => {
+  const navSections = sections ?? NAV_SECTIONS;
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
-    NAV_SECTIONS.forEach(section => { initial[section.group] = true; });
+    navSections.forEach(section => { initial[section.group] = true; });
     return initial;
   });
 
@@ -66,6 +70,7 @@ const SidebarContent: FunctionComponent<SidebarContentProps> = ({ currentPath, o
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
+        {!sections && (
         <a
           href="/signin"
           target="_blank"
@@ -76,6 +81,7 @@ const SidebarContent: FunctionComponent<SidebarContentProps> = ({ currentPath, o
           <ArrowRightEndOnRectangleIcon className="h-4 w-4 shrink-0" />
           API Console
         </a>
+        )}
         <a
           href="https://t.me/myelectiondata"
           target="_blank"
@@ -91,7 +97,7 @@ const SidebarContent: FunctionComponent<SidebarContentProps> = ({ currentPath, o
       <div className="border-t border-otl-gray-200" />
 
       <nav className="flex flex-col gap-5">
-        {NAV_SECTIONS.map(section => (
+        {navSections.map(section => (
           <div key={section.group}>
             <button
               onClick={() => toggle(section.group)}
@@ -161,9 +167,11 @@ const SidebarContent: FunctionComponent<SidebarContentProps> = ({ currentPath, o
 
 interface DocSidebarProps {
   currentPath: string;
+  sections?: NavSection[];
+  badge?: string;
 }
 
-const DocSidebar: FunctionComponent<DocSidebarProps> = ({ currentPath }) => {
+const DocSidebar: FunctionComponent<DocSidebarProps> = ({ currentPath, sections, badge = "API" }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -177,7 +185,7 @@ const DocSidebar: FunctionComponent<DocSidebarProps> = ({ currentPath }) => {
       {/* Desktop sidebar */}
       <aside className="hidden shrink-0 lg:block">
         <div className="sticky top-16 h-[calc(100vh-4rem)] w-60 overflow-y-auto border-r border-otl-gray-200 pb-10 pr-4 pt-6">
-          <SidebarContent currentPath={currentPath} />
+          <SidebarContent currentPath={currentPath} sections={sections} />
         </div>
       </aside>
 
@@ -207,7 +215,7 @@ const DocSidebar: FunctionComponent<DocSidebarProps> = ({ currentPath }) => {
           <div className="mb-5 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="font-poppins text-body-sm font-semibold text-txt-black-900">ElectionData.MY</span>
-              <span className="rounded bg-bg-danger-100 px-1.5 py-0.5 font-mono text-body-2xs font-semibold text-txt-danger">API</span>
+              <span className="rounded bg-bg-danger-100 px-1.5 py-0.5 font-mono text-body-2xs font-semibold text-txt-danger">{badge}</span>
             </div>
             <button
               onClick={() => setMobileOpen(false)}
@@ -216,7 +224,7 @@ const DocSidebar: FunctionComponent<DocSidebarProps> = ({ currentPath }) => {
               <XMarkIcon className="h-5 w-5" />
             </button>
           </div>
-          <SidebarContent currentPath={currentPath} onClose={() => setMobileOpen(false)} />
+          <SidebarContent currentPath={currentPath} sections={sections} onClose={() => setMobileOpen(false)} />
         </Transition.Child>
       </Transition>
     </>

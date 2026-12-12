@@ -1,0 +1,225 @@
+---
+title: "MCP Server | ElectionData.MY"
+pageTitle: "MCP Server"
+breadcrumb: "Tools"
+description: "Connect Claude, ChatGPT, Gemini, Copilot or Cursor to ElectionData.MY and ask questions about Malaysian elections in plain language. Free, with no API key."
+keywords: "MCP, Model Context Protocol, AI, Claude, ChatGPT, Gemini, Copilot, Malaysian elections, election results, ElectionData.MY"
+---
+
+Our MCP server, **ElectionData.MY**, connects AI assistants to the same data that powers this site. An assistant can list the tables, read each one's columns, and query the data with SQL, so that it answers from the real results rather than from memory.
+
+It's free and non-commercial. Add this address to your client:
+
+```
+https://mcp.electiondata.my/mcp
+```
+
+- The transport is Streamable HTTP. Use this address exactly: not an `/sse` address, which some clients take to mean the older SSE transport.
+- No API key, sign-up or login is needed. Where a client asks for authentication, choose none.
+- Web-based assistants (Claude, ChatGPT, Copilot Studio, Vibe and Perplexity) connect from their own servers rather than your computer; that works because the address is public.
+
+## Connect
+
+Every client names the server's address differently in its configuration (`url`, `httpUrl`, `serverUrl`, or `type` with `url`), so use each client's own form below. Client menus change often: if yours looks different, look for the option to add a remote MCP server, which may be called a connector.
+
+<ClientTabs>
+
+<ClientTab label="Claude" icon="claude">
+
+On claude.ai or Claude Desktop:
+
+1. Go to **Customize > Connectors**, then **Add > Add custom connector**.
+2. Enter a name, such as `ElectionData.MY`, and the address above.
+3. For authentication, choose **No sign-in**, then **Add**.
+4. In a chat, turn it on from the **+** menu, under **Connectors**.
+
+Custom connectors are available on every plan; on Free, one at a time. On Team and Enterprise, an Owner adds the connector under **Organization settings > Connectors**, and members then click **Connect**. Claude Desktop uses the connectors of the account it is signed in to: `claude_desktop_config.json` is for local servers only.
+
+</ClientTab>
+
+<ClientTab label="Claude Code" icon="claude">
+
+```bash
+claude mcp add --transport http electiondata https://mcp.electiondata.my/mcp
+```
+
+Add `--scope user` to use it in every project. To share it with a project instead, add it to the project's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "electiondata": { "type": "http", "url": "https://mcp.electiondata.my/mcp" }
+  }
+}
+```
+
+</ClientTab>
+
+<ClientTab label="ChatGPT" icon="openai">
+
+On chatgpt.com:
+
+1. Go to **Plugins** (chatgpt.com/plugins), then **+ > Add custom MCP server**.
+2. Enter a name, a description and the address above.
+3. Accept the warning, then create it as a plugin.
+
+Custom MCP servers are available on Business, Enterprise and Edu, where an admin creates them, and on Pro.
+
+</ClientTab>
+
+<ClientTab label="Codex CLI" icon="openai">
+
+Add the server to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.electiondata]
+url = "https://mcp.electiondata.my/mcp"
+```
+
+</ClientTab>
+
+<ClientTab label="Gemini CLI" icon="gemini">
+
+```bash
+gemini mcp add --transport http electiondata https://mcp.electiondata.my/mcp
+```
+
+Or add it to `~/.gemini/settings.json`, as `httpUrl`: in Gemini CLI, `url` means the older SSE transport.
+
+```json
+{
+  "mcpServers": {
+    "electiondata": { "httpUrl": "https://mcp.electiondata.my/mcp" }
+  }
+}
+```
+
+</ClientTab>
+
+<ClientTab label="Antigravity CLI" icon="terminal">
+
+Add the server to `~/.gemini/config/mcp_config.json`, as `serverUrl`:
+
+```json
+{
+  "mcpServers": {
+    "electiondata": { "serverUrl": "https://mcp.electiondata.my/mcp" }
+  }
+}
+```
+
+</ClientTab>
+
+<ClientTab label="VS Code" icon="vscode">
+
+With GitHub Copilot, add the server to `.mcp.json` at the root of your workspace, or to `~/.copilot/mcp-config.json` for every workspace:
+
+```json
+{
+  "mcpServers": {
+    "electiondata": { "type": "http", "url": "https://mcp.electiondata.my/mcp" }
+  }
+}
+```
+
+Or run **MCP: Add Server** from the Command Palette. On Copilot Business and Enterprise, an admin must first turn on the **MCP servers in Copilot** policy.
+
+</ClientTab>
+
+<ClientTab label="Copilot Studio" icon="chat">
+
+1. In your agent, go to **Tools > Add a tool > New tool > Model Context Protocol**.
+2. Enter a name, a description and the address above.
+3. Set **Authentication** to **None**, then **Create** and **Add to agent**.
+
+</ClientTab>
+
+<ClientTab label="Perplexity" icon="perplexity">
+
+1. Go to **Plugins > Add custom > Add MCP connector > Remote**.
+2. Enter a name and the address above.
+3. Under **Advanced**, set **Authentication** to **None** and **Transport** to **Streamable HTTP**.
+4. Tick the box, then **Add**.
+
+</ClientTab>
+
+<ClientTab label="Grok Build" icon="code">
+
+Formerly Cursor. Add the server to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project:
+
+```json
+{
+  "mcpServers": {
+    "electiondata": { "url": "https://mcp.electiondata.my/mcp" }
+  }
+}
+```
+
+</ClientTab>
+
+<ClientTab label="Vibe" icon="mistral">
+
+Mistral's assistant, formerly Le Chat.
+
+1. Go to **Connectors**, then **+ Add Connector > Custom MCP Connector**.
+2. Enter a name and the address above, then **Connect**.
+3. In a chat, turn it on from the **Tools** button, or type `/` and its name.
+
+Connectors are added by an admin; on Free, Pro and Student, that is the account's owner.
+
+</ClientTab>
+
+<ClientTab label="Devin CLI" icon="terminal">
+
+Formerly Windsurf.
+
+```bash
+devin mcp add electiondata https://mcp.electiondata.my/mcp
+```
+
+</ClientTab>
+
+</ClientTabs>
+
+## Example Prompts
+
+We checked each answer against the live data.
+
+- Which GE-15 seat contains the point 3.139, 101.687? *P.121 Lembah Pantai.*
+- What were the three largest seats by area in GE-15, and who won them? *Hulu Rajang (PRS), Baram (PDP) and Kinabatangan (UMNO).*
+- Which seat had the highest turnout in GE-15? *P.125 Putrajaya (86.2%), then Kuala Selangor (85.2%) and Kepala Batas (84.4%).*
+- How has each party's vote share in Mas Gading changed since 1990? *SNAP won GE-08 to GE-10, SPDP GE-11 to GE-13, and DAP GE-14 and GE-15 (55% in GE-15). The answer follows the seat through its renumbering from P.154 to P.166 to P.192.*
+- Break down Johor SE-16 turnout by polling district. *About 1,000 polling districts, with overall turnout of 68.7%.*
+
+## Data
+
+The same data as our public data lake. Results and voter data reach the server within about a minute of an update, and everything else within an hour:
+
+- Every Parliament and DUN contest since 1955, including by-elections: candidate-level results and seat-level stats.
+- Saluran (polling stream) results for many elections.
+- Anonymised voter rolls, one per election.
+- Seat-level voter demographics by sex, age and ethnicity.
+- Live polling-day turnout by polling district, for recent elections.
+- Lookups for candidates, parties, coalitions and their successions, and the causes of by-elections.
+- Boundary maps for every delimitation since 1954, polling district boundaries for the current delimitation, and the 2026 Sarawak first proposal, with spatial functions.
+
+With the boundary maps, any election's results can be put on a map. You can ask which seat contains a point, which seats are largest by area, or for a seat's boundary as GeoJSON.
+
+## Tools
+
+<FieldTable fields={[
+  { name: "list_tables", type: "tool", description: "Lists the tables." },
+  { name: "describe_table", type: "tool", description: "Shows a table's columns and their valid values." },
+  { name: "query", type: "tool", description: "Runs one read-only SQL SELECT." },
+  { name: "search_candidates", type: "tool", description: "Finds candidates by name, tolerating partial names and small spelling differences." },
+  { name: "search_parties", type: "tool", description: "Finds parties by name, in the same way." },
+  { name: "search_seats", type: "tool", description: "Finds seats by name, in the same way." },
+  { name: "edmy://guide", type: "resource", description: "Explains the quirks of the data, such as how to join tables and how seats are numbered: the same guidance the server gives an assistant when it connects." },
+]} />
+
+## Limits
+
+- Queries are read-only and can't read files or URLs.
+- A query returns at most 500 rows and about 256 KB.
+- A query times out after 10 seconds.
+- When the server is busy, it returns a busy error, and the assistant can simply try again.

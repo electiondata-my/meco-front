@@ -225,14 +225,12 @@ const pageTitle = `${electionDisplay} (${stateName}) | ElectionData.MY`;
 const pendingLabel = "TBC";
 
 // Live voter turnout section. The file carries its own settings and labels in `meta`, so the
-// page only maps the election to its file. Hides itself on the first build after a contested seat
-// is declared; uncontested seats are won on nomination day, so they don't count.
+// page only maps the election to its file. It sits at the bottom of the page.
 const LIVE_TURNOUT_FILES: Record<string, string> = {
   "swk:SE-13": "live_turnout_swk_se13.json",
 };
-const seatsDeclared = seats.filter((s) => s.party && s.n_candidates !== 1).length;
 const liveTurnoutFile = LIVE_TURNOUT_FILES[`${stateCode}:${electionName}`];
-const showLiveTurnout = liveTurnoutFile != null && seatsDeclared === 0;
+const showLiveTurnout = liveTurnoutFile != null;
 const liveTurnoutUrl = `${apiBase}/elections/${liveTurnoutFile}`;
 
 function numFmt(n: number | null | undefined, dp = 0): string {
@@ -241,20 +239,25 @@ function numFmt(n: number | null | undefined, dp = 0): string {
 }
 
 // Pinned totals row. Every column is a plain sum of the seat rows, except the two
-// percentages, which are re-derived from the summed numerators/denominators. Matches the
-// upstream `stats` block exactly; derived here to avoid plumbing a second prop through.
+// percentages, which are re-derived from the summed numerators/denominators. Derived here
+// rather than read from the upstream `stats` block, to avoid plumbing a second prop through.
 // Majority has no meaning in aggregate, so both majority columns stay blank.
-const sumOf = (pick: (seat: OverallSeat) => number | null | undefined) =>
-  seats.reduce((total, seat) => total + (pick(seat) ?? 0), 0);
-const totalsVotesValid = sumOf((s) => s.votes_valid);
+// Uncontested seats hold no poll: they count towards electorate and candidates, but not towards
+// turnout, rejected votes or unreturned ballots, and their electorate is left out of turnout %.
+// (This departs from the upstream `stats` block, which divides by the full electorate.)
+const contestedSeats = seats.filter((s) => s.n_candidates !== 1);
+const sumOf = (pick: (seat: OverallSeat) => number | null | undefined, rows = seats) =>
+  rows.reduce((total, seat) => total + (pick(seat) ?? 0), 0);
+const totalsVotesValid = sumOf((s) => s.votes_valid, contestedSeats);
 const totals = {
   n_candidates: sumOf((s) => s.n_candidates),
   voters_total: sumOf((s) => s.voters_total),
-  voter_turnout: sumOf((s) => s.voter_turnout),
-  votes_rejected: sumOf((s) => s.votes_rejected),
-  ballots_not_returned: sumOf((s) => s.ballots_not_returned),
+  voter_turnout: sumOf((s) => s.voter_turnout, contestedSeats),
+  votes_rejected: sumOf((s) => s.votes_rejected, contestedSeats),
+  ballots_not_returned: sumOf((s) => s.ballots_not_returned, contestedSeats),
 };
-const totalsTurnoutPerc = totals.voters_total ? (totals.voter_turnout / totals.voters_total) * 100 : null;
+const contestedVotersTotal = sumOf((s) => s.voters_total, contestedSeats);
+const totalsTurnoutPerc = contestedVotersTotal ? (totals.voter_turnout / contestedVotersTotal) * 100 : null;
 const totalsVotesCast = totalsVotesValid + totals.votes_rejected;
 const totalsRejectedPerc = totalsVotesCast ? (totals.votes_rejected / totalsVotesCast) * 100 : null;
 // Unreturned ballots are a share of ballots issued, i.e. turnout — not of votes cast.
@@ -621,13 +624,6 @@ const analysisTableMobileMinWidth = `${analysisColumnSpecs.reduce((sum, column) 
   <!-- Main content -->
   <div class="mx-auto flex w-full flex-col px-4.5 pb-16 md:px-6">
     <div class="mx-auto flex w-full max-w-screen-xl flex-col">
-
-    <!-- Section 0: Live voter turnout (elections in LIVE_TURNOUT_FILES only) -->
-    {showLiveTurnout && (
-      <section data-scroll-anchor="live-turnout" class="pb-8 pt-4 lg:pb-10 lg:pt-5">
-        <LiveTurnoutChart client:load url={liveTurnoutUrl} locale={locale} />
-      </section>
-    )}
 
     <!-- Section 1: Coalition & party summary -->
     <section data-scroll-anchor="overview" class="space-y-6 pb-8 pt-4 lg:pb-10 lg:pt-5">
@@ -1050,6 +1046,13 @@ const analysisTableMobileMinWidth = `${analysisColumnSpecs.reduce((sum, column) 
             rows={analysisRows}
           />
         </div>
+      </section>
+    )}
+
+    <!-- Section 4: Live voter turnout (elections in LIVE_TURNOUT_FILES only) -->
+    {showLiveTurnout && (
+      <section data-scroll-anchor="live-turnout" class="py-8 lg:py-10">
+        <LiveTurnoutChart client:load url={liveTurnoutUrl} locale={locale} />
       </section>
     )}
     </div>

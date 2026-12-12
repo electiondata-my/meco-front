@@ -2,7 +2,7 @@
 import Layout from "@src/components/Layout/index.astro";
 import DocSidebar from "./DocSidebar";
 import DocTOC from "./DocTOC";
-import { ALL_PAGES } from "@tools/openapi/config";
+import { ALL_PAGES, type NavSection } from "@tools/openapi/config";
 import type { TocItem } from "@src/lib/docs";
 
 interface Props {
@@ -14,9 +14,12 @@ interface Props {
   currentPath: string;
   isIntroduction?: boolean;
   markdownBody?: string;
+  /** A page outside the API docs (the MCP server's) gives its own menu of its sections, and gets no API links or prev/next */
+  menu?: NavSection[];
+  badge?: string;
 }
 
-const { title, pageTitle = title, description, breadcrumb, toc, currentPath, isIntroduction = false, markdownBody } = Astro.props;
+const { title, pageTitle = title, description, breadcrumb, toc, currentPath, isIntroduction = false, markdownBody, menu, badge } = Astro.props;
 
 const currentIndex = ALL_PAGES.findIndex(p => p.href === currentPath);
 const prev = currentIndex > 0 ? ALL_PAGES[currentIndex - 1] : null;
@@ -43,7 +46,7 @@ const next = currentIndex < ALL_PAGES.length - 1 ? ALL_PAGES[currentIndex + 1] :
     <div class="mx-auto flex w-full max-w-screen-xl min-h-[calc(100vh-4rem)]">
 
       <!-- Left sidebar (React island) -->
-      <DocSidebar client:load currentPath={currentPath} />
+      <DocSidebar client:load currentPath={currentPath} sections={menu} badge={badge} />
 
       <!-- Main area -->
       <div class="flex min-w-0 flex-1">
@@ -108,7 +111,8 @@ const next = currentIndex < ALL_PAGES.length - 1 ? ALL_PAGES[currentIndex + 1] :
           <!-- Page body -->
           <slot />
 
-          <!-- Prev / Next navigation -->
+          <!-- Prev / Next navigation (API docs only) -->
+          {!menu && (
           <div
             class:list={[
               "mt-16 flex gap-4 border-t border-otl-gray-200 pt-8",
@@ -132,6 +136,7 @@ const next = currentIndex < ALL_PAGES.length - 1 ? ALL_PAGES[currentIndex + 1] :
               </a>
             )}
           </div>
+          )}
         </main>
 
         <!-- Right TOC (React island) -->

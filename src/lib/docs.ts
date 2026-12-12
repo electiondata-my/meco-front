@@ -138,6 +138,10 @@ export function mdxToAiMarkdown(content: string): string {
 
   out = out.replace(/<TokenInput\s*\/>\n?/g, "");
   out = out.replace(/<\w*ApiTester\s*\/>\n?/g, "");
+  // Tabs read as one heading per tab
+  out = out.replace(/<\/?ClientTabs>\n?/g, "");
+  out = out.replace(/<ClientTab label="([^"]*)"[^>]*>/g, "### $1");
+  out = out.replace(/<\/ClientTab>\n?/g, "");
 
   out = replaceSelfClosingTag(out, "EndpointBadge", tagText => {
     const method = extractAttr(tagText, "method") ?? "";

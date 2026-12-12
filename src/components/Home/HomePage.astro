@@ -43,7 +43,10 @@ const seats      = seatsRes.status      === "fulfilled" ? (seatsRes.value.data ?
 const candidates = candidatesRes.status === "fulfilled" ? (candidatesRes.value.data ?? []) : [];
 const parties    = partiesRes.status    === "fulfilled" ? (partiesRes.value.data ?? [])    : [];
 const datesFlat  = datesRes.status      === "fulfilled" ? (datesRes.value.elections ?? [])  : [];
-const latest     = latestRes.status     === "fulfilled" ? (latestRes.value.data ?? [])     : [];
+// Show only the 6 most recent items (by date, newest first).
+const latest     = latestRes.status     === "fulfilled"
+  ? [...(latestRes.value.data ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6)
+  : [];
 
 const datesMap = datesFlat.reduce((acc, e) => {
   (acc[e.state] ??= []).push(e);

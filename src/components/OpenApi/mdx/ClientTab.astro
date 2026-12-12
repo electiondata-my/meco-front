@@ -1,0 +1,7 @@
+---
+/** One panel of ClientTabs: its label becomes the tab, with its icon (a key of CLIENT_ICONS) if given */
+const { label, icon = "" } = Astro.props as { label: string; icon?: string };
+---
+<div role="tabpanel" data-tab-label={label} data-tab-icon={icon} class="px-5 py-1 [&>*:first-child]:mt-4 [&>*:last-child]:mb-4">
+  <slot />
+</div>
