@@ -1,0 +1,62 @@
+{
+  "hero": {
+    "category": "Ketelusan asas demokrasi",
+    "header": "Kesan Persempadanan Semula",
+    "description": "Di Malaysia, urusan persempadanan semula kawasan pilihan raya dilaksanakan secara berasingan bagi tiga unit, iaitu Semenanjung Malaysia, Sabah, dan Sarawak. Halaman ini membolehkan anda menerokai perubahan yang berlaku kepada sempadan kawasan mengundi anda secara terperinci."
+  },
+  "where_seats_new": "Dari mana datangnya kawasan baharu?",
+  "where_seats_old": "Ke mana perginya kawasan lama?",
+  "new_constituency": "Sempadan Baharu",
+  "new_constituency_mobile": "Baharu",
+  "old_constituency": "Sempadan Lama",
+  "old_constituency_mobile": "Lama",
+  "map_explorer": {
+    "title": "Terokai peta kawasan sebelum dan selepas persempadanan semula",
+    "slide": "Leret",
+    "slider_label": "Laraskan perbandingan peta",
+    "tabs": {
+      "compare": "Banding"
+    },
+    "legend": {
+      "title": "Sempadan"
+    }
+  },
+  "status": {
+    "unchanged": {
+      "title": "Tidak Berubah",
+      "description": "Sebuah kerusi dianggap 'Tidak Berubah' jika tiada perubahan ketara pada sempadannya, walaupun nama kerusi tersebut telah ditukar."
+    },
+    "changed": {
+      "title": "Berubah",
+      "description": "Sebuah kerusi dianggap 'Berubah' jika terdapat perubahan ketara pada sempadannya, sama ada nama kerusi tersebut ditukar ataupun tidak."
+    },
+    "new": {
+      "title": "Baharu",
+      "description": "Sebuah kerusi dianggap 'Baharu' jika ia diwujudkan melalui pemecahan sebuah kerusi lama atau penggabungan dua atau lebih kerusi lama."
+    },
+    "abolished": {
+      "title": "Dimansuhkan",
+      "description": "Sebuah kerusi dianggap 'Dimansuhkan' jika tiada kerusi baharu yang sebahagian besar kawasannya bertindih dengan kerusi lama tersebut."
+    }
+  },
+  "constituency_redistribution": "Terokai perubahan yang berlaku bagi mana-mana kerusi",
+  "filters": "Penapis",
+  "filter": {
+    "area": "Wilayah",
+    "year": "Tahun",
+    "type": "Jenis Sempadan"
+  },
+  "new": "Baharu",
+  "old": "Lama",
+  "table": {
+    "seat_new": "Kerusi Baharu",
+    "parent": "Kerusi Lama",
+    "perc_from_parent": "Berapa % yang datang daripada kerusi lama ini?",
+    "seat_old": "Kerusi Lama",
+    "child": "Kerusi Baharu",
+    "perc_to_child": "Berapa % yang pergi kepada kerusi baharu ini?",
+    "seat_transferred_from": "kerusi dipindahkan daripada",
+    "seat_transferred": "Kerusi dipindahkan"
+  },
+  "attribution_boundary_data": "[Sumber data sempadan (CC0)](https://arxiv.org/abs/2512.24211)"
+}

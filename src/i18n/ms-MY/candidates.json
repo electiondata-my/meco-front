@@ -1,0 +1,16 @@
+{
+    "hero": {
+        "category": "Ketelusan asas demokrasi",
+        "header": "Calon",
+        "description": "Cari mana-mana calon yang pernah bertanding dalam pilihan raya di Malaysia. Lihat kerusi yang ditandingi, parti yang diwakili, serta rekod lengkap keputusan mereka."
+    },
+    "search_candidate": "Cari nama seorang calon pilihan raya",
+    "title": "Sejarah pilihan raya penuh bagi ",
+    "no_data_dun": "{{ name }} tidak pernah bertanding dalam Pilihan Raya bagi kerusi DUN",
+    "no_data_parliament": "{{ name }} tidak pernah bertanding dalam Pilihan Raya bagi kerusi Parlimen",
+    "won": "Menang",
+    "won_uncontested": "Menang Tanpa Bertanding",
+    "pending": "Akan Datang",
+    "lost": "Kalah",
+    "lost_deposit": "Hilang Deposit"
+}

@@ -39,7 +39,6 @@ Copy `.env.example` to `.env` and fill in the required values before running the
 | `PUBLIC_API_URL_TB`         | ⬜️       | https://api.us-west-2.aws.tinybird.co  | Tinybird API base URL                                         |
 | `PUBLIC_TINYBIRD_TOKEN`     | ⬜️      | (private, get your own)                | Tinybird token for analytics                                  |
 | `PUBLIC_API_URL_R2`         | ✅       | https://internal.electiondata.my       | Static assets served via Cloudflare R2; no token needed       |
-| `PUBLIC_I18N_URL`           | ✅       | https://internal.electiondata.my/i18n  | i18n resources served via Cloudflare; no token needed         |
 | `PUBLIC_MAPBOX_ACCOUNT`     | ✅       | (private, get your own)                | Mapbox account ID; map features won't work without this       |
 | `PUBLIC_MAPBOX_TOKEN`       | ✅       | (private, get your own)                | Mapbox API access token; map features won't work without this |
 | `PUBLIC_AUTH_URL`           | ✅       | /api/auth                              | URL for the auth service                                      |

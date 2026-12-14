@@ -1,0 +1,32 @@
+{
+  "hero": {
+        "category": "Democracy begins with transparency",
+        "header": "Kajian Akademik",
+        "description": "ElectionData.MY beraspirasi menjadi sumber data pilihan raya Malaysia yang boleh dipercayai—agar rakyat boleh menggunakannya dengan penuh keyakinan. Untuk mencapai hasrat itu, setiap set data di laman ini telah diterbitkan secara terbuka dan dinilai dengan teliti oleh pakar melalui proses semakan rakan sebaya (peer review). Halaman ini mendokumentasikan kajian akademik di sebalik laman ini."
+   
+    },
+    "published": "Published",
+    "preprint": "Preprint",
+    "coming_soon": "Coming Soon",
+    "paper_1": {
+      "title": "The Malaysian Election Corpus: Federal & State-Level Election Results from 1955 to 2025",
+      "authors": "Thevananthan (2025)",
+      "venue": "Nature (Scientific Data)"
+    },
+    "paper_2": {
+      "title": "The Malaysian Election Corpus: Electoral Maps and Cartograms from 1954 to 2025",
+      "authors": "Thevananthan and Chacko (2026)",
+      "venue": "Preprint (arXiv)"
+    },
+    "paper_3": {
+      "title": "The Malaysian Election Corpus: Pseudonymised, Linked Voter Rolls from 2008 to 2025",
+      "authors": "Thevananthan et. al (2026)",
+      "venue": "Akan datang (ETA: Okt 2026)"
+    },
+    "paper_4": {
+      "title": "The Malaysian Election Corpus: Polling Centre and Queue-Level Results from 2008 to 2025",
+      "authors": "Thevananthan and Koo (2026)",
+      "venue": "Akan datang (ETA: Okt 2026)"
+    }
+  }
+  

@@ -1,0 +1,17 @@
+{
+    "hero": {
+        "category": "Ketelusan asas demokrasi",
+        "header": "Parti & Gabungan",
+        "description": "Terokai sejarah pilihan raya setiap parti dan gabungan yang pernah bertanding dalam pilihan raya di Malaysia. Jejaki nisbah kerusi dan undi mereka, maka fahamilah perjalanan politik mereka."
+    },
+    "header": "Terokai sejarah pilihan raya penuh mana-mana parti",
+    "search_party": "Cari parti politik atau gabungan",
+    "title": "<strong>Sejarah {{ party }}</strong> di ",
+    "no_data_dun": "{{ party }} tidak pernah bertanding dalam pilihan raya negeri di {{ state }}",
+    "no_data_dun_mys": "Sila pilih sebuah negeri; keputusan peringkat DUN tidak boleh dirumuskan di peringkat nasional",
+    "no_data_dun_wp": "Tiada keputusan kerana {{ state }} ditadbir secara langsung oleh kerajaan persekutuan",
+    "no_data_parlimen": "{{ party }} tidak pernah bertanding bagi kerusi Parlimen di {{ state }}",
+    "formed_gov": "Membentuk Kerajaan",
+    "formed_opp": "Membentuk Pembangkang",
+    "known_as": "Dikenali Sebagai"
+}

@@ -1,0 +1,33 @@
+{
+    "hero": {
+        "category": "Ketelusan asas demokrasi",
+        "header": "Pilihan Raya Kecil",
+        "description": "Terdapat {{ count }} pilihan raya kecil yang telah diadakan sejak 1955. Halaman ini memaparkan keputusan bagi setiap satu daripadanya, berserta analitik tentang kekerapan, pencetus, peratus keluar mengundi, dan keputusan pilihan raya kecil."
+    },
+    "all_states": "Semua Negeri",
+    "search_seat": "Cari sebuah kerusi",
+    "election": "Pilihan Raya",
+    "election_year": "Tahun pilihan raya",
+    "election_name": "Pilihan Raya Kecil",
+    "select_election": "Pilih Pilihan Raya",
+    "election_of_parlimen": "Parlimen ",
+    "election_of_dun": "DUN ",
+    "summary": "Ringkasan",
+    "map": "Peta",
+    "table": "Jadual",
+    "header_1": "Terokai mana-mana pilihan raya dari Merdeka hingga kini!",
+    "simple_majority": "112 kerusi (50%) Majoriti mudah",
+    "explore": "Halaman ini direka untuk membantu anda meneroka keputusan bagi pilihan raya tertentu, seperti Pilihan Raya Umum Ke-15 pada 2022. \nJika anda ingin meneroka sejarah penuh bagi calon atau parti tertentu, lawati Peneroka Parti dan Calon kami!",
+    "header_2": "Lihat kertas undi penuh bagi kerusi tertentu",
+    "search_area": "Cari kawasan anda",
+    "header_3": "Analisis Pilihan Raya",
+    "choro_header": "Bagaimana kadar {{ stat }} berbeza di seluruh negara?",
+    "choro_rank": "Kedudukan",
+    "show_more": "Papar Lagi",
+    "filter_by_result": "Ditandingi Oleh",
+    "filter_by_party": "Semua Parti",
+    "contested_by": "Ditandingi Oleh",
+    "won_by": "Dimenangi Oleh",
+    "lost_by": "Ditewaskan Oleh",
+    "all_parties": "Semua Parti"
+}

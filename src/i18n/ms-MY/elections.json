@@ -1,0 +1,47 @@
+{
+    "hero": {
+        "category": "Ketelusan asas demokrasi",
+        "header": "Pilihan Raya Umum & Negeri",
+        "description": "Terokai setiap pilihan raya persekutuan dan negeri dalam sejarah Malaysia. Lihat parti mana yang menang, semak undi popular, dan kaji mana-mana kerusi yang dipertandingkan."
+    },
+    "election": "Pilihan Raya",
+    "election_year": "Tahun pilihan raya",
+    "select_election": "Pilih PRU/PRN",
+    "general_election": "pilihan raya umum",
+    "state_election": "pilihan raya negeri",
+    "tabs": {
+        "snapshot": "Rumusan",
+        "timeseries": "Siri Masa",
+        "map": "Peta"
+    },
+    "timeseries_note": "Gabungan adalah seperti yang bertanding semasa {{election}} ({{year}}), supaya perbandingan merentas pilihan raya adalah tepat.",
+    "summary": "Ringkasan",
+    "simple_majority": "112 kerusi (50%) Majoriti mudah",
+    "header_1": "Terokai mana-mana pilihan raya dari 1955 sehingga kini",
+    "header_2": "Lihat keputusan bagi kerusi tertentu",
+    "header_3": "Statistik agregat mengikut kerusi",
+    "search_area": "Cari kawasan anda",
+    "show_more": "Papar Lagi",
+    "filter_by_result": "Ditandingi Oleh",
+    "filter_by_party": "Semua Parti",
+    "contested_by": "Ditandingi Oleh",
+    "won_by": "Dimenangi Oleh",
+    "lost_by": "Tewas",
+    "all_parties": "Semua Parti",
+    "live_voter_turnout": "Peratus Keluar Live",
+    "live_projection": "Unjuran Live",
+    "n_seats_declared": "kerusi diumumkan",
+    "live_turnout": {
+        "hourly": "Mengikut Jam",
+        "by_ethnicity": "Mengikut Etnik*",
+        "now": "Kini",
+        "projected": "Unjuran (18:00)",
+        "ethnic_groups": {
+            "malay": "Melayu",
+            "chinese": "Cina",
+            "indian": "India"
+        },
+        "share_of_voters": "{{share}} pengundi",
+        "ethnicity_note": "*Dianggarkan menggunakan inferens ekologi di peringkat DM, berdasarkan perbezaan dalam taburan geografi bagi setiap kumpulan etnik. Anggaran bagi 'India' paling tidak pasti kerana kumpulan ini lebih kecil dan tersebar."
+    }
+}

@@ -1,0 +1,47 @@
+{
+    "hero": {
+        "category": "Democracy begins with transparency",
+        "header": "Federal & State Elections",
+        "description": "Explore every federal and state election in Malaysian history. See who won the election, check out the popular vote, and analyse any seat that was contested."
+    },
+    "election": "Election",
+    "election_year": "Election year",
+    "select_election": "Select Election",
+    "general_election": "general election",
+    "state_election": "state election",
+    "tabs": {
+        "snapshot": "Snapshot",
+        "timeseries": "Over Time",
+        "map": "Map"
+    },
+    "timeseries_note": "Coalitions are fixed as contested in {{election}} ({{year}}) to ensure comparability across elections.",
+    "summary": "Summary",
+    "simple_majority": "112 seats (50%) Simple majority",
+    "header_1": "Explore any election from 1955 to the present",
+    "header_2": "View the full ballot for a specific seat",
+    "header_3": "Aggregate statistics by seat",
+    "search_area": "Search for your area",
+    "show_more": "Show More",
+    "filter_by_result": "Contested By",
+    "filter_by_party": "All Parties",
+    "contested_by": "Contested By",
+    "won_by": "Won By",
+    "lost_by": "Lost By",
+    "all_parties": "All Parties",
+    "live_voter_turnout": "Live Voter Turnout",
+    "live_projection": "Live Projection",
+    "n_seats_declared": "seats declared",
+    "live_turnout": {
+        "hourly": "Hourly",
+        "by_ethnicity": "By Ethnicity*",
+        "now": "Now",
+        "projected": "Projected (18:00)",
+        "ethnic_groups": {
+            "malay": "Malay",
+            "chinese": "Chinese",
+            "indian": "Indian"
+        },
+        "share_of_voters": "{{share}} of voters",
+        "ethnicity_note": "*Estimated using ecological inference at DM level, exploiting the differing geographic distribution of each ethnic group. 'Indian' is a smaller, more dispersed group, so its estimates are least certain."
+    }
+}

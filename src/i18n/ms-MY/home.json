@@ -1,0 +1,103 @@
+{
+    "hero": {
+      "category": "Ketelusan asas demokrasi",
+      "header": "Data terbuka pilihan raya Malaysia",
+      "og_description": "Rekod awam demokrasi Malaysia sejak 1955. Bebas, berkecuali, dan percuma untuk semua.",
+      "description": "Rekod awam demokrasi Malaysia sejak 1955.\nBebas, berkecuali, dan percuma untuk semua.",
+      "api_docs": "Dokumentasi API",
+      "data_catalogue": "Katalog Data"
+    },
+    "tab": {
+      "seats": "Kerusi",
+      "candidates": "Calon",
+      "parties": "Parti",
+      "elections": "Pilihan Raya"
+    },
+    "latest": {
+      "title": "Terokai keputusan terkini",
+      "click_to_explore": "Pergi ke papan pemuka"
+    },
+    "explore": {
+    "title": "Analisis dan visualisasi data",
+    "seats": {
+      "title": "Kerusi",
+      "description": "Keputusan, sempadan, dan demografi untuk semua kerusi Parlimen dan DUN"
+    },
+    "candidates": {
+      "title": "Calon",
+      "description": "Rekod setiap individu yang pernah bertanding dalam pilihan raya"
+    },
+    "parties": {
+      "title": "Parti & Gabungan",
+      "description": "Nisbah kerusi dan undi untuk semua parti dan gabungan sejak 1955"
+    },
+    "elections": {
+      "title": "Pilihan Raya",
+      "description": "Keputusan untuk semua pilihan raya persekutuan dan negeri sejak 1955"
+    },
+    "byelections": {
+      "title": "Pilihan Raya Kecil",
+      "description": "Keputusan untuk kesemua 276 pilihan raya kecil sejak yang pertama pada 1957"
+    },
+    "redelineation": {
+      "title": "Persempadanan",
+      "description": "Perubahan sempadan bagi 19 kajian semula persempadanan sejak 1954"
+    }
+  },
+    "trust": {
+      "title": "Data yang boleh dipercayai",
+      "research": {
+        "title": "Berasaskan penyelidikan yang teliti",
+        "description": "Kompilasi data pilihan kami telah melalui (dan akan terus melalui) semakan sejawat yang ketat di jurnal terkemuka, demi memastikan tahap kualiti dan kebolehpercayaan yang tinggi.",
+        "link": "Lihat senarai penerbitan"
+      },
+      "neutral": {
+        "title": "Bebas dan Berkecuali",
+        "description": "ElectionData.MY tidak menerima pembiayaan dan tiada sebarang afiliasi. Ia wujud untuk membekalkan data pilihan raya Malaysia secara terbuka dan mudah. Tidak lebih, tidak kurang.",
+        "link": "Baca pernyataan misi kami"
+      }
+    },
+    "header": "Terokai sejarah pilihan raya penuh kawasan anda",
+    "title": "Sejarah pilihan raya penuh bagi ",
+    "search_seat": "Cari kerusi Parlimen atau DUN (cth. Bayan Baru)",
+    "search_candidate": "Cari nama seorang calon (cth. Lim Kit Siang)",
+    "search_party": "Cari parti atau gabungan (cth. PH, UMNO)",
+    "search_election": "Cari pilihan raya persekutuan atau negeri (cth. GE-15)",
+    "boundaries_years": "Tahun Persempadanan",
+    "breakdown_voters": "Pecahan {{ number }} pengundi di ",
+    "gender_age_distr": "Piramid Pengundi",
+    "votertype": "Jenis pengundi",
+    "sex": "Jantina",
+    "age": "Umur",
+    "ethnic": "Etnik",
+    "barmeter": {
+      "regular": "Biasa",
+      "early": "Awal",
+      "postal": "Pos",
+      "male": "Lelaki",
+      "female": "Perempuan",
+      "18_20": "18-20",
+      "21_39": "21-39",
+      "40_59": "40-59",
+      "60_79": "60-79",
+      "80_plus": "80+",
+      "malay": "Melayu",
+      "chinese": "Cina",
+      "indian": "India",
+      "other": "Lain-lain",
+      "bumi_sabah": "Bumiputera Sabah",
+      "bumi_sarawak": "Bumiputera Sarawak",
+      "orang_asli": "Orang Asli"
+    },
+    "lineage": {
+      "title": "Sejarah Geo",
+      "year": "Tahun Persempadanan",
+      "parlimen": "Parlimen",
+      "n_duns": "Bilangan DUN",
+      "duns": "DUN",
+      "overlap_pct": "% Kerusi Semasa",
+      "dun": "DUN",
+      "area_overlap": "% Kerusi Semasa",
+      "area": "Kawasan (km²)"
+    }
+  }

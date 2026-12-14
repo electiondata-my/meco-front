@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "title": "Metrik Portal",
+    "description": "Metrik penggunaan ElectionData.MY bagi portal, pembina kueri, katalog data, dan API."
+  },
+  "description": "Selaras dengan prinsip ketelusan yang kami junjungi, kami menerbitkan metrik penggunaan penting secara terbuka",
+  "trend": "Trend",
+  "daily": "Hari Ini",
+  "yesterday": "Semalam",
+  "total": "Jumlah",
+  "loading": "Memuatkan…",
+  "no_data": "Tiada data",
+  "period": {
+    "7d": "7 hari",
+    "30d": "30 hari",
+    "90d": "90 hari",
+    "all": "Semua"
+  },
+  "chart": {
+    "page_views": "Paparan Halaman",
+    "queries_built": "Kueri Dibina",
+    "dataset_downloads": "Muat Turun",
+    "api_users": "Pengguna API",
+    "api_hits": "Permintaan API",
+    "data_lake_hits": "Permintaan Data Lake"
+  },
+  "error": {
+    "load_failed": "Gagal memuatkan metrik portal"
+  }
+}

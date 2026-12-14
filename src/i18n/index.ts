@@ -1,31 +1,17 @@
-const BASE_I18N = import.meta.env.PUBLIC_I18N_URL;
-
-// Build-time cache: keyed by "locale:namespace". Safe because Astro SSG is single-process.
-const _cache = new Map<string, Record<string, any>>();
-
-async function fetchNs(locale: string, ns: string): Promise<Record<string, any>> {
-  const key = `${locale}:${ns}`;
-  if (_cache.has(key)) return _cache.get(key)!;
-  try {
-    const data = await fetch(`${BASE_I18N}/${locale}/${ns}.json`).then(r => r.json());
-    _cache.set(key, data);
-    return data;
-  } catch {
-    _cache.set(key, {});
-    return {};
-  }
-}
+// Bundled at build time from src/i18n/{locale}/{namespace}.json.
+const files = import.meta.glob<Record<string, any>>("./*/*.json", {
+  eager: true,
+  import: "default",
+});
 
 /**
- * Fetches one or more i18n namespaces at build time (Astro frontmatter only).
- * Results are cached in-process so each locale+namespace is fetched exactly once.
+ * Loads one or more i18n namespaces at build time (Astro frontmatter only).
  */
 export async function getTranslations(
   locale: string,
   namespaces: string[],
 ): Promise<Record<string, Record<string, any>>> {
-  const results = await Promise.all(namespaces.map(ns => fetchNs(locale, ns)));
-  return Object.fromEntries(namespaces.map((ns, i) => [ns, results[i]]));
+  return Object.fromEntries(namespaces.map(ns => [ns, files[`./${locale}/${ns}.json`] ?? {}]));
 }
 
 /**

@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "title": "Site Metrics",
+    "description": "Usage metrics for ElectionData.MY across the website, query builder, data catalogue, and Open API."
+  },
+  "description": "In line with our commitment to transparency, we publish key usage metrics openly",
+  "trend": "Trend",
+  "daily": "Today",
+  "yesterday": "Yesterday",
+  "total": "Total",
+  "loading": "Loading…",
+  "no_data": "No data available",
+  "period": {
+    "7d": "7d",
+    "30d": "30d",
+    "90d": "90d",
+    "all": "All"
+  },
+  "chart": {
+    "page_views": "Page Views",
+    "queries_built": "Queries Built",
+    "dataset_downloads": "Downloads",
+    "api_users": "API Users",
+    "api_hits": "API Hits",
+    "data_lake_hits": "Data Lake Hits"
+  },
+  "error": {
+    "load_failed": "Failed to load site metrics"
+  }
+}
