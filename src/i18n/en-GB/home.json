@@ -8,12 +8,80 @@
       "data_catalogue": "Data Catalogue"
     },
     "tab": {
+      "all": "All",
       "seats": "Seats",
       "candidates": "Candidates",
       "parties": "Parties",
       "elections": "Elections"
     },
+    "stats": {
+      "general_elections": "General elections",
+      "state_elections": "State elections",
+      "candidates": "Candidates on record",
+      "seats": "Parliament & DUN seats"
+    },
+    "parliament": {
+      "title": "The Dewan Rakyat, election by election",
+      "seats": "seats",
+      "majority": "{{n}} for a majority",
+      "others": "Others",
+      "replay": "Replay",
+      "results": "Full results"
+    },
+    "inside": {
+      "eyebrow": "What's inside",
+      "title": "Seventy years of elections.",
+      "title_em": "One place.",
+      "description": "Every federal, state and by-election since 1955, compiled, peer-reviewed and free to use.",
+      "seats": {
+        "title": "Every seat, and its whole story.",
+        "description": "Results for all {{parl}} Parliament and {{dun}} DUN seats, with the boundaries and the voters behind them.",
+        "points": [
+          { "b": "Results since 1955,", "t": "election by election, with majorities and turnout." },
+          { "b": "Geo-history", "t": "traces each seat through every redelineation." },
+          { "b": "Voter breakdowns", "t": "by age, sex and ethnicity." }
+        ],
+        "winner": "Winner",
+        "majority": "Majority",
+        "turnout": "Turnout",
+        "history": "Past results"
+      },
+      "candidates": {
+        "title": "Every candidate, every contest.",
+        "description": "{{n}} people have stood for election in Malaysia. Each has a record of the seats they contested, the parties they stood for, and how they fared.",
+        "points": [
+          { "b": "Wins, losses and lost deposits,", "t": "for every contest." },
+          { "b": "Parliament and DUN", "t": "careers, side by side." },
+          { "b": "Every party", "t": "they stood for, election by election." }
+        ],
+        "visual_title": "Most contests",
+        "won": "Won",
+        "lost": "Lost"
+      },
+      "elections": {
+        "title": "Seats are not votes.",
+        "description": "Compare seat share with vote share for every party and coalition, in every federal and state election since 1955.",
+        "points": [
+          { "b": "{{ge}} general elections", "t": "and {{se}} state elections, with maps and analysis." },
+          { "b": "Every by-election", "t": "since the first in 1957." },
+          { "b": "Parties and coalitions,", "t": "tracked across decades." }
+        ],
+        "seat_share": "Seat share",
+        "vote_share": "Vote share"
+      },
+      "build": {
+        "title": "Built to be built on.",
+        "description": "Everything here is open data. Bring it into your own work in whatever way suits you.",
+        "points": [
+          { "b": "Open API", "t": "with documented endpoints and examples." },
+          { "b": "Query Builder", "t": "to ask questions of the data without writing code." },
+          { "b": "MCP server,", "t": "so AI assistants can query the data directly." },
+          { "b": "Data Catalogue", "t": "for bulk downloads." }
+        ]
+      }
+    },
     "latest": {
+      "eyebrow": "Latest",
       "title": "Explore the latest results",
       "click_to_explore": "Go to dashboard"
     },
@@ -45,6 +113,7 @@
     }
   },
     "trust": {
+      "eyebrow": "Principles",
       "title": "Data you can trust",
       "research": {
         "title": "Backed by rigorous research",
@@ -59,6 +128,7 @@
     },
     "header": "Explore the entire electoral history for your area",
     "title": "Complete electoral history for ",
+    "search_all": "Search seats, candidates, parties or elections",
     "search_seat": "Search for a Parliament or DUN seat (e.g. Bayan Baru)",
     "search_candidate": "Search for a candidate (e.g. Lim Kit Siang)",
     "search_party": "Search for a party or coalition (e.g. PH, UMNO)",

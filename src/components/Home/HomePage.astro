@@ -3,6 +3,7 @@ import Layout from "@src/components/Layout/index.astro";
 import { getTranslations, t } from "@i18n/index";
 import { fetchJSON } from "@src/lib/api";
 import { StateKeyByName, STATE_ORDER } from "@src/lib/constants";
+import { hemicycle } from "@src/lib/hemicycle";
 
 const locale = Astro.currentLocale ?? "en-GB";
 const isMalay = locale.startsWith("ms");
@@ -30,19 +31,28 @@ type CandidateOpt = { name: string; slug: string; c: string; w: string; l: strin
 type PartyOpt     = { uid: string; maps_to: string; acronym: string; name_en: string; name_bm: string; type: string };
 type ElectionOpt  = { state: string; election: string; date: string };
 type LatestItem   = { title_en: string; title_bm: string; date: string; url: string; img_light: string; img_dark: string };
+type PartyRow     = { coalition: string; party: string; seats_won: number; votes: number; votes_total: number };
+type SeatRow      = {
+  seat: string; date: string; party: string; coalition: string; name: string;
+  majority: number; majority_perc: number; voter_turnout: number; voter_turnout_perc: number;
+};
+type AllElections = Record<string, { parlimen?: Record<string, { by_party: PartyRow[]; by_seat: SeatRow[] }> }>;
 
-const [seatsRes, candidatesRes, partiesRes, datesRes, latestRes] = await Promise.allSettled([
+const [seatsRes, candidatesRes, partiesRes, datesRes, latestRes, allRes] = await Promise.allSettled([
   fetchJSON<{ data: SeatOption[] }>("/seats/current/dropdown.json"),
   fetchJSON<{ data: CandidateOpt[] }>("/candidates/dropdown.json"),
   fetchJSON<{ data: PartyOpt[] }>("/parties/dropdown.json"),
   fetchJSON<{ elections: ElectionOpt[] }>("/elections/dropdown.json"),
   fetchJSON<{ data: LatestItem[] }>("/latest.json"),
+  // Already fetched (and cached) for the elections pages, so this costs nothing extra in a full build.
+  fetchJSON<AllElections>("/elections/all.json"),
 ]);
 
 const seats      = seatsRes.status      === "fulfilled" ? (seatsRes.value.data ?? [])      : [];
 const candidates = candidatesRes.status === "fulfilled" ? (candidatesRes.value.data ?? []) : [];
 const parties    = partiesRes.status    === "fulfilled" ? (partiesRes.value.data ?? [])    : [];
 const datesFlat  = datesRes.status      === "fulfilled" ? (datesRes.value.elections ?? [])  : [];
+const allElectionsData = allRes.status  === "fulfilled" ? allRes.value : {};
 // Show only the 6 most recent items (by date, newest first).
 const latest     = latestRes.status     === "fulfilled"
   ? [...(latestRes.value.data ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6)
@@ -69,11 +79,12 @@ const seatOptions = seats.map(s => {
   };
 }).filter(s => s.label);
 
-const candidateOptions = [...candidates].sort((a, b) => {
+const candidatesByContests = [...candidates].sort((a, b) => {
   const ca = Number(a.c), cb = Number(b.c);
   if (ca !== cb) return cb - ca;
   return Number(b.w) - Number(a.w);
-}).map(c => ({ label: `${c.name} (W${c.w}, L${c.l})`, value: c.slug }));
+});
+const candidateOptions = candidatesByContests.map(c => ({ label: `${c.name} (W${c.w}, L${c.l})`, value: c.slug }));
 
 const partyOptions = [...parties].sort((a, b) => {
   if (a.type !== b.type) return a.type === "party" ? -1 : 1;
@@ -104,446 +115,1206 @@ allElections.sort((a, b) => {
   return new Date(b.date).getTime() - new Date(a.date).getTime();
 });
 
+const electionLabel = (election: string) =>
+  isMalay ? election.replace(/^GE/, "PRU").replace(/^SE/, "PRN") : election;
+
 const electionOptions = allElections.map(e => {
   const year = e.date.slice(0, 4);
-  const label = isMalay
-    ? e.election.replace(/^GE/, "PRU").replace(/^SE/, "PRN")
-    : e.election;
+  const label = electionLabel(e.election);
   const display = e.isGE ? `Malaysia: ${label} (${year})` : `${e.state}: ${label} (${year})`;
   return { label: display, value: `${e.stateKey}/${e.election}` };
 });
 
 const i18n = await getTranslations(locale, ["common", "home"]);
-const h = (key: string) => t(i18n.home ?? {}, key);
+const h = (key: string, vars?: Record<string, string>) => t(i18n.home ?? {}, key, vars);
+const fmtDate = (d: string) =>
+  new Date(d).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+const fmtNum = (n: number) => n.toLocaleString(locale);
+const fmtPct = (n: number) => `${n.toLocaleString(locale, { maximumFractionDigits: 1 })}%`;
 
-const exploreKeys = ["seats", "candidates", "parties", "byelections", "elections", "redelineation"] as const;
-const exploreHrefs: Record<string, string> = {
-  seats: "/seats", candidates: "/candidates", parties: "/parties",
-  byelections: "/byelections", elections: "/elections", redelineation: "/redelineation",
+// ── Blocs: coalitions (or parties standing alone) that get their own colour; the rest are OTHER ──
+// GE-15 colours follow the elections map palette.
+const SEAT_BLOCS = new Set([
+  "PERIKATAN", "BN", "SF", "GR", "APU", "BA", "PR", "PH", "GS", "PN", "GPS", "GRS", "PAS", "DAP", "WARISAN",
+]);
+const blocOf = (coalition: string, party: string) => {
+  const own = coalition === "ALONE" ? party : coalition;
+  return SEAT_BLOCS.has(own) ? own : "OTHER";
 };
+const blocLabel = (k: string) =>
+  k === "OTHER" ? h("parliament.others") : k === "PERIKATAN" ? "Perikatan" : k;
+const byBloc = <T extends { k: string; n: number }>(a: T, b: T) =>
+  Number(a.k === "OTHER") - Number(b.k === "OTHER") || b.n - a.n;
 
-const tabs = [
-  h("tab.seats")      || "Seats",
-  h("tab.candidates") || "Candidates",
-  h("tab.parties")    || "Parties",
-  h("tab.elections")  || "Elections",
+const parlimen = allElectionsData.Malaysia?.parlimen ?? {};
+const geKeys = Object.keys(parlimen)
+  .filter(k => k.startsWith("GE"))
+  .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
+
+// ── Parliament hemicycle: Dewan Rakyat composition after every general election ──
+const geHistory = geKeys.map(key => {
+  const ge = parlimen[key];
+  const seatsByBloc = new Map<string, number>();
+  for (const p of ge.by_party) {
+    if (!p.seats_won) continue;
+    const bloc = blocOf(p.coalition, p.party);
+    seatsByBloc.set(bloc, (seatsByBloc.get(bloc) ?? 0) + p.seats_won);
+  }
+  const groups = [...seatsByBloc].map(([k, n]) => ({ k, n, label: blocLabel(k) })).sort(byBloc);
+  const total = groups.reduce((s, g) => s + g.n, 0);
+  const date = ge.by_seat[0]?.date ?? "";
+  return {
+    label: electionLabel(key),
+    year: date.slice(0, 4),
+    date: date ? fmtDate(date) : "",
+    total,
+    majority: h("parliament.majority", { n: fmtNum(Math.floor(total / 2) + 1) }),
+    href: lp(`/elections/mys/${key}`),
+    groups,
+  };
+}).filter(ge => ge.total > 0);
+
+const current = geHistory.at(-1);
+const maxSeats = Math.max(0, ...geHistory.map(ge => ge.total));
+const currentLayout = current ? hemicycle(current.total) : { points: [], dot: 0 };
+const currentFills = current ? current.groups.flatMap(g => Array(g.n).fill(g.k) as string[]) : [];
+const R = 100; // hemicycle radius in SVG units
+
+// ── Headline numbers ──
+const geCount = datesFlat.filter(e => e.election.startsWith("GE") && e.state === "Malaysia").length;
+const seCount = datesFlat.filter(e => e.election.startsWith("SE")).length;
+const parlCount = seats.filter(s => s.type === "parlimen").length;
+const dunCount = seats.filter(s => s.type === "dun").length;
+const stats = [
+  { value: geCount,           label: h("stats.general_elections") },
+  { value: seCount,           label: h("stats.state_elections") },
+  { value: candidates.length, label: h("stats.candidates") },
+  { value: seats.length,      label: h("stats.seats") },
+].filter(s => s.value > 0);
+
+// ── Feature visuals, all drawn from the data ──
+// 01: one seat's history. P.001 is also the API docs' example, so 01 and 04 show the same seat.
+const SHOWCASE_SEAT = "P.001 Padang Besar, Perlis";
+const showcaseSlug = seats.find(s => (s.seat_name ?? s.seat) === SHOWCASE_SEAT)?.slug ?? "p001-padang-besar-perlis";
+const seatHistory = geKeys
+  .map(key => ({ key, row: parlimen[key].by_seat.find(s => s.seat === SHOWCASE_SEAT) }))
+  .filter((x): x is { key: string; row: SeatRow } => !!x.row)
+  .reverse();
+const seatLatest = seatHistory[0];
+const maxMajority = Math.max(1, ...seatHistory.map(x => x.row.majority ?? 0));
+
+// 02: candidates with the most contests.
+const topCandidates = candidatesByContests.slice(0, 6).map(c => ({
+  name: c.name, slug: c.slug, c: Number(c.c), w: Number(c.w), l: Number(c.l),
+}));
+const maxContests = Math.max(1, ...topCandidates.map(c => c.c));
+
+// 03: seat share vs vote share in the latest general election.
+const latestKey = geKeys.at(-1);
+const shares = (() => {
+  if (!latestKey) return [];
+  const rows = parlimen[latestKey].by_party;
+  const seatsTotal = rows.reduce((s, p) => s + (p.seats_won ?? 0), 0);
+  const votesTotal = rows[0]?.votes_total ?? 0;
+  const agg = new Map<string, { seats: number; votes: number }>();
+  for (const p of rows) {
+    const k = blocOf(p.coalition, p.party);
+    const a = agg.get(k) ?? { seats: 0, votes: 0 };
+    a.seats += p.seats_won ?? 0;
+    a.votes += p.votes ?? 0;
+    agg.set(k, a);
+  }
+  if (!seatsTotal || !votesTotal) return [];
+  return [...agg]
+    .map(([k, a]) => ({ k, n: a.seats, label: blocLabel(k), seatPct: (100 * a.seats) / seatsTotal, votePct: (100 * a.votes) / votesTotal }))
+    .sort(byBloc);
+})();
+const maxShare = Math.max(1, ...shares.flatMap(s => [s.seatPct, s.votePct]));
+
+// 04: a real API response for the same seat.
+const apiSample = seatLatest
+  ? [
+      ["election_name", JSON.stringify(seatLatest.key)],
+      ["seat", JSON.stringify(seatLatest.row.seat.split(",")[0])],
+      ["date", JSON.stringify(seatLatest.row.date)],
+      ["party", JSON.stringify(seatLatest.row.party)],
+      ["coalition", JSON.stringify(seatLatest.row.coalition)],
+      ["name", JSON.stringify(seatLatest.row.name)],
+      ["majority", String(seatLatest.row.majority)],
+      ["voter_turnout_perc", String(seatLatest.row.voter_turnout_perc)],
+    ]
+  : [];
+
+const points = (key: string) => {
+  const list = key.split(".").reduce((o: any, k) => o?.[k], i18n.home ?? {});
+  return Array.isArray(list) ? (list as { b: string; t: string }[]) : [];
+};
+const interp = (s: string, vars: Record<string, string>) => s.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? _);
+
+const features = [
+  {
+    id: "seats",
+    title: h("inside.seats.title"),
+    description: h("inside.seats.description", { parl: fmtNum(parlCount), dun: fmtNum(dunCount) }),
+    points: points("inside.seats.points"),
+    href: lp("/seats"),
+    cta: h("explore.seats.title"),
+  },
+  {
+    id: "candidates",
+    title: h("inside.candidates.title"),
+    description: h("inside.candidates.description", { n: fmtNum(candidates.length) }),
+    points: points("inside.candidates.points"),
+    href: lp("/candidates"),
+    cta: h("explore.candidates.title"),
+  },
+  {
+    id: "elections",
+    title: h("inside.elections.title"),
+    description: h("inside.elections.description"),
+    points: points("inside.elections.points").map(p => ({ b: interp(p.b, { ge: fmtNum(geCount), se: fmtNum(seCount) }), t: interp(p.t, { ge: fmtNum(geCount), se: fmtNum(seCount) }) })),
+    href: lp("/elections"),
+    cta: h("explore.elections.title"),
+  },
+  {
+    id: "build",
+    title: h("inside.build.title"),
+    description: h("inside.build.description"),
+    points: points("inside.build.points"),
+    href: "/openapi",
+    cta: h("hero.api_docs"),
+  },
 ];
 
-const seatSearchLabel      = h("search_seat")      || "Search seat…";
-const candidateSearchLabel = h("search_candidate") || "Search candidate…";
-const partySearchLabel     = h("search_party")     || "Search party…";
-const electionSearchLabel  = h("search_election")  || "Search election…";
+const searchTabs = [
+  { type: "all",       label: h("tab.all"),        placeholder: h("search_all") },
+  { type: "seat",      label: h("tab.seats"),      placeholder: h("search_seat") },
+  { type: "candidate", label: h("tab.candidates"), placeholder: h("search_candidate") },
+  { type: "party",     label: h("tab.parties"),    placeholder: h("search_party") },
+  { type: "election",  label: h("tab.elections"),  placeholder: h("search_election") },
+];
+const groupLabels = Object.fromEntries(searchTabs.map(s => [s.type, s.label]));
 
 const tbToken = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
 const tbHost  = import.meta.env.PUBLIC_API_URL_TB;
+
+const arrowIcon = "M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z";
+const checkIcon = "M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z";
 ---
 
 <Layout title="ElectionData.MY" description={h("hero.description")}>
+<div class="home">
+  <script is:inline>
+    // Reveal-on-scroll only when it can run; otherwise everything stays visible.
+    if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      document.currentScript.parentElement.classList.add("rv-on");
+  </script>
 
-  <!-- Hero: full-width red gradient -->
-  <section class="w-full bg-gradient-radial from-bg-danger-100 to-bg-white px-4 md:px-6">
-    <div class="mx-auto flex max-w-[727px] flex-col items-center space-y-4 pb-8 pt-16 text-center lg:space-y-6">
-      <h1 class="font-heading text-heading-sm font-semibold text-txt-black-900 lg:text-heading-md">
-        {h("hero.header") || "Open election data for Malaysia"}
-      </h1>
-      <p class="w-full whitespace-pre-line text-body-sm text-txt-black-700 lg:text-body-md">
-        {h("hero.description")}
-      </p>
-      <div class="flex flex-wrap items-center justify-center gap-2">
-        <a href="/openapi" class="flex items-center gap-1.5 rounded-md bg-bg-black-900 px-4 py-2 text-sm font-medium text-txt-white no-underline transition hover:bg-bg-black-700">
-          {h("hero.api_docs") || "API Docs"}
-        </a>
-        <a href={lp("/data-catalogue")} class="flex items-center gap-1.5 rounded-md border border-otl-gray-300 bg-bg-white px-4 py-2 text-sm font-medium text-txt-black-900 no-underline transition hover:border-otl-gray-400 hover:bg-bg-black-50">
-          {h("hero.data_catalogue") || "Data Catalogue"}
-        </a>
-      </div>
-      <p class="flex items-center justify-center gap-0.5 text-body-sm text-txt-black-500">
-        <svg class="size-4.5 self-center" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-          <path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd" />
-        </svg>
-        <span id="hero-view-count" data-token={tbToken} data-host={tbHost}>---</span>
-      </p>
-    </div>
-  </section>
+  <!-- ─── Hero ─── -->
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow rv">{h("hero.category")}</p>
+      <h1 class="display hero-title rv d1">{h("hero.header")}</h1>
+      <p class="lede rv d2">{h("hero.description")}</p>
 
-  <div class="mx-auto w-full max-w-screen-xl px-4 pb-8 pt-0 md:px-6 lg:pb-12 lg:pt-2">
+      <!-- Search -->
+      <div class="omnibox rv d3" data-group-labels={JSON.stringify(groupLabels)} data-no-results={t(i18n.common ?? {}, "placeholder.no_results")}>
+        <div class="seg" role="tablist">
+          {searchTabs.map((tab, i) => (
+            <button type="button" role="tab" aria-selected={i === 0 ? "true" : "false"} data-type={tab.type} data-placeholder={tab.placeholder}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div class="search">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
+          <input
+            type="text"
+            class="omnibox-input"
+            placeholder={searchTabs[0].placeholder}
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-expanded="false"
+            aria-controls="omnibox-list"
+          />
+          <kbd>⌘K</kbd>
+          <ul id="omnibox-list" role="listbox" class="omnibox-list" hidden></ul>
+        </div>
 
-    <!-- Tabs + search -->
-    <section class="flex flex-col items-center gap-6 pb-8">
-
-      <!-- Tabs: match production SegmentTabs -->
-      <div class="flex h-8 w-fit flex-row items-center rounded-lg bg-bg-washed p-0">
-        {tabs.map((tab, i) => (
-          <button
-            class:list={[
-              "tab-btn flex h-8 min-h-8 flex-row items-center justify-center px-2.5 py-1.5 text-body-sm font-medium transition-colors",
-              i === 0
-                ? "rounded-md border border-otl-gray-200 bg-bg-dialog-active text-txt-black-900 shadow-button"
-                : "text-txt-black-500",
-            ]}
-            data-index={i}
-          >{tab}</button>
-        ))}
-      </div>
-
-      <!-- Seats -->
-      <div class="tab-panel w-full max-w-[680px]" data-panel="0">
-        <!-- Hidden select — data source for JS combobox -->
-        <select id="seat-select" class="hidden" aria-hidden="true" tabindex="-1">
+        <!-- Data sources for the search -->
+        <select class="omnibox-source" hidden data-type="seat" aria-hidden="true" tabindex="-1">
           {seatOptions.sort((a, b) => {
             if (a.value.startsWith("parlimen") !== b.value.startsWith("parlimen"))
               return a.value.startsWith("parlimen") ? -1 : 1;
             return (a.label ?? "").localeCompare(b.label ?? "");
           }).map(s => <option value={s.value}>{s.label}</option>)}
         </select>
-        <!-- Custom combobox -->
-        <div class="combobox relative" data-type="seat" data-select="seat-select">
-          <div class="flex items-center overflow-hidden rounded-full border border-otl-gray-200 bg-bg-white shadow-button focus-within:border-otl-danger-300 focus-within:ring focus-within:ring-otl-danger-200">
-            <input type="text" class="combobox-input w-full border-0 bg-transparent py-2.5 pl-5 pr-2 text-body-md text-txt-black-700 placeholder:text-txt-black-500 focus:outline-none" placeholder={seatSearchLabel} autocomplete="off" spellcheck="false" />
-            <button type="button" class="combobox-btn mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-danger-400 to-danger-600 text-white" aria-label="Search">
-              <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
-            </button>
-          </div>
-          <ul class="combobox-list absolute left-0 right-0 top-full z-50 mt-1.5 hidden max-h-60 overflow-y-auto rounded-xl border border-otl-gray-200 bg-bg-white py-1 shadow-lg"></ul>
-        </div>
-      </div>
-
-      <!-- Candidates -->
-      <div class="tab-panel hidden w-full max-w-[680px]" data-panel="1">
-        <select id="candidate-select" class="hidden" aria-hidden="true" tabindex="-1">
+        <select class="omnibox-source" hidden data-type="candidate" aria-hidden="true" tabindex="-1">
           {candidateOptions.map(o => <option value={o.value}>{o.label}</option>)}
         </select>
-        <div class="combobox relative" data-type="candidate" data-select="candidate-select">
-          <div class="flex items-center overflow-hidden rounded-full border border-otl-gray-200 bg-bg-white shadow-button focus-within:border-otl-danger-300 focus-within:ring focus-within:ring-otl-danger-200">
-            <input type="text" class="combobox-input w-full border-0 bg-transparent py-2.5 pl-5 pr-2 text-body-md text-txt-black-700 placeholder:text-txt-black-500 focus:outline-none" placeholder={candidateSearchLabel} autocomplete="off" spellcheck="false" />
-            <button type="button" class="combobox-btn mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-danger-400 to-danger-600 text-white" aria-label="Search">
-              <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
-            </button>
-          </div>
-          <ul class="combobox-list absolute left-0 right-0 top-full z-50 mt-1.5 hidden max-h-60 overflow-y-auto rounded-xl border border-otl-gray-200 bg-bg-white py-1 shadow-lg"></ul>
-        </div>
-      </div>
-
-      <!-- Parties -->
-      <div class="tab-panel hidden w-full max-w-[680px]" data-panel="2">
-        <select id="party-select" class="hidden" aria-hidden="true" tabindex="-1">
+        <select class="omnibox-source" hidden data-type="party" aria-hidden="true" tabindex="-1">
           {partyOptions.map(o => <option value={o.value} data-party-type={o.type} data-img-key={o.imgKey}>{o.label}</option>)}
         </select>
-        <div class="combobox relative" data-type="party" data-select="party-select">
-          <div class="flex items-center overflow-hidden rounded-full border border-otl-gray-200 bg-bg-white shadow-button focus-within:border-otl-danger-300 focus-within:ring focus-within:ring-otl-danger-200">
-            <input type="text" class="combobox-input w-full border-0 bg-transparent py-2.5 pl-5 pr-2 text-body-md text-txt-black-700 placeholder:text-txt-black-500 focus:outline-none" placeholder={partySearchLabel} autocomplete="off" spellcheck="false" />
-            <button type="button" class="combobox-btn mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-danger-400 to-danger-600 text-white" aria-label="Search">
-              <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
-            </button>
-          </div>
-          <ul class="combobox-list absolute left-0 right-0 top-full z-50 mt-1.5 hidden max-h-60 overflow-y-auto rounded-xl border border-otl-gray-200 bg-bg-white py-1 shadow-lg"></ul>
-        </div>
-      </div>
-
-      <!-- Elections -->
-      <div class="tab-panel hidden w-full max-w-[680px]" data-panel="3">
-        <select id="election-select" class="hidden" aria-hidden="true" tabindex="-1">
+        <select class="omnibox-source" hidden data-type="election" aria-hidden="true" tabindex="-1">
           {electionOptions.map(o => <option value={o.value}>{o.label}</option>)}
         </select>
-        <div class="combobox relative" data-type="election" data-select="election-select">
-          <div class="flex items-center overflow-hidden rounded-full border border-otl-gray-200 bg-bg-white shadow-button focus-within:border-otl-danger-300 focus-within:ring focus-within:ring-otl-danger-200">
-            <input type="text" class="combobox-input w-full border-0 bg-transparent py-2.5 pl-5 pr-2 text-body-md text-txt-black-700 placeholder:text-txt-black-500 focus:outline-none" placeholder={electionSearchLabel} autocomplete="off" spellcheck="false" />
-            <button type="button" class="combobox-btn mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-danger-400 to-danger-600 text-white" aria-label="Search">
-              <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
-            </button>
-          </div>
-          <ul class="combobox-list absolute left-0 right-0 top-full z-50 mt-1.5 hidden max-h-60 overflow-y-auto rounded-xl border border-otl-gray-200 bg-bg-white py-1 shadow-lg"></ul>
-        </div>
       </div>
 
-    </section>
+      <div class="cta rv d3">
+        <a href="/openapi" class="btn btn-primary">{h("hero.api_docs")}</a>
+        <a href={lp("/data-catalogue")} class="btn btn-ghost">{h("hero.data_catalogue")}</a>
+        <span class="fine"><span id="hero-view-count" data-token={tbToken} data-host={tbHost}></span></span>
+      </div>
+    </div>
 
-    <!-- Latest -->
-    {latest.length > 0 && (
-      <section class="flex flex-col items-center gap-6 py-8 lg:gap-12 lg:py-10">
-        <h2 class="text-center font-poppins text-2xl font-semibold">{h("latest.title") || "Latest"}</h2>
-        <div class="grid w-full max-w-[1000px] grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-8">
+    <!-- Parliament through time -->
+    {current && (
+      <div class="wrap">
+        <figure class="panel hemi rv" data-history={JSON.stringify(geHistory)}>
+          <figcaption class="panel-head">
+            <div>
+              <p class="label">{h("parliament.title")}</p>
+              <p class="hemi-heading">
+                <span class="hemi-election">{current.label}</span>
+                <span class="hemi-date">{current.date}</span>
+              </p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-ghost btn-sm hemi-replay">
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 0 1-9.201 2.466l-.312-.311h2.433a.75.75 0 0 0 0-1.5H3.989a.75.75 0 0 0-.75.75v4.242a.75.75 0 0 0 1.5 0v-2.43l.31.31a7 7 0 0 0 11.712-3.138.75.75 0 0 0-1.449-.39Zm1.23-3.723a.75.75 0 0 0 .219-.53V2.929a.75.75 0 0 0-1.5 0V5.36l-.31-.31A7 7 0 0 0 3.239 8.188a.75.75 0 1 0 1.448.389A5.5 5.5 0 0 1 13.89 6.11l.311.31h-2.432a.75.75 0 0 0 0 1.5h4.243a.75.75 0 0 0 .53-.219Z" clip-rule="evenodd" /></svg>
+                {h("parliament.replay")}
+              </button>
+              <a href={current.href} class="btn btn-ghost btn-sm hemi-link">
+                {h("parliament.results")}
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d={arrowIcon} clip-rule="evenodd" /></svg>
+              </a>
+            </div>
+          </figcaption>
+
+          <div class="hemi-body">
+            <div class="hemi-chart">
+              <svg class="hemi-svg" viewBox={`${-R - 4} ${-R - 4} ${2 * R + 8} ${R + 8}`} role="img" aria-label={`${current.label}: ${current.groups.map(g => `${g.label} ${g.n}`).join(", ")}`}>
+                <line x1="0" y1="2" x2="0" y2={-R - 4} class="hemi-axis" />
+                {Array.from({ length: maxSeats }, (_, i) => {
+                  const p = currentLayout.points[i];
+                  const style = p
+                    ? `transform: translate(${(p.x * R).toFixed(2)}px, ${(p.y * R).toFixed(2)}px) scale(${(currentLayout.dot * R).toFixed(3)}); fill: var(--seat-${currentFills[i]})`
+                    : "transform: translate(0px, 0px) scale(0)";
+                  return <circle r="1" class="seat" style={style} />;
+                })}
+              </svg>
+              <script is:inline>
+                // Hide seats before first paint so the intro can grow them from empty.
+                if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+                  document.currentScript.closest(".hemi").classList.add("hemi-intro");
+              </script>
+              <div class="hemi-centre">
+                <span class="hemi-total">{current.total}</span>
+                <span class="hemi-sub">{h("parliament.seats")}</span>
+              </div>
+            </div>
+
+            <div class="hemi-side">
+              <table class="hemi-table">
+                <tbody class="hemi-rows">
+                  {current.groups.map(g => (
+                    <tr>
+                      <td><span class="sw" style={`background: var(--seat-${g.k})`}></span>{g.label}</td>
+                      <td class="bar-cell"><span class="bar"><i style={`width: ${(100 * g.n) / current.total}%; background: var(--seat-${g.k})`}></i></span></td>
+                      <td class="num">{g.n}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p class="hemi-majority">{current.majority}</p>
+            </div>
+          </div>
+
+          <div class="hemi-timeline" style={`grid-template-columns: repeat(${geHistory.length}, minmax(0, 1fr))`}>
+            {geHistory.map((ge, i) => (
+              <button
+                type="button"
+                class="hemi-step"
+                data-index={i}
+                aria-label={`${ge.label} (${ge.year})`}
+                aria-pressed={i === geHistory.length - 1 ? "true" : "false"}
+              >
+                <span class="tick"></span>
+                <span class:list={["yr", i % 3 !== 0 && i !== geHistory.length - 1 && "yr-minor"]}>{ge.year}</span>
+              </button>
+            ))}
+          </div>
+        </figure>
+      </div>
+    )}
+
+    {stats.length > 0 && (
+      <div class="wrap">
+        <dl class="stats">
+          {stats.map((s, i) => (
+            <div class:list={["rv", `d${i}`]}>
+              <dt>{s.label}</dt>
+              <dd>{fmtNum(s.value)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    )}
+  </section>
+
+  <!-- ─── Latest ─── -->
+  {latest.length > 0 && (
+    <section class="sec">
+      <div class="wrap">
+        <div class="sec-head">
+          <div>
+            <p class="eyebrow rv">{h("latest.eyebrow")}</p>
+            <h2 class="display rv d1">{h("latest.title")}</h2>
+          </div>
+        </div>
+        <div class="latest">
           {latest.map((item, idx) => (
             <a
               href={lpFeed(item.url)}
               target={item.url?.startsWith("/") ? undefined : "_blank"}
               rel={item.url?.startsWith("/") ? undefined : "noopener noreferrer"}
-              class="group flex min-w-0 flex-col overflow-hidden rounded-lg border bg-bg-dialog no-underline hover:border-bg-danger-200 hover:ring-[3px] hover:ring-fr-danger dark:border-otl-gray-200"
+              class:list={["post rv", idx === 0 && "post-lead", `d${idx % 3}`]}
             >
-              <div class="relative aspect-[1200/630] w-full shrink-0 overflow-hidden">
-                <picture class="img-light absolute inset-0 h-full w-full">
-                  <img src={item.img_light} alt={isMalay ? item.title_bm : item.title_en} class="h-full w-full object-cover" loading={idx === 0 ? "eager" : "lazy"} fetchpriority={idx === 0 ? "high" : "auto"} />
-                </picture>
-                <picture class="img-dark absolute inset-0 h-full w-full">
-                  <img src={item.img_dark || item.img_light} alt={isMalay ? item.title_bm : item.title_en} class="h-full w-full object-cover" loading={idx === 0 ? "eager" : "lazy"} fetchpriority={idx === 0 ? "high" : "auto"} />
-                </picture>
+              <div class="post-img">
+                <img src={item.img_light} alt={isMalay ? item.title_bm : item.title_en} class="img-light" loading={idx === 0 ? "eager" : "lazy"} fetchpriority={idx === 0 ? "high" : "auto"} />
+                <img src={item.img_dark || item.img_light} alt="" class="img-dark" loading="lazy" />
               </div>
-              <div class="flex flex-1 flex-col gap-1 p-3 lg:p-4">
-                <p class="line-clamp-2 text-body-md font-semibold text-txt-black-900">
-                  {isMalay ? item.title_bm : item.title_en}
-                </p>
-                <div class="relative overflow-hidden">
-                  <p class="text-body-sm text-txt-black-500 transition-transform group-hover:-translate-y-full">
-                    {new Date(item.date).toLocaleDateString(isMalay ? "ms-MY" : "en-GB", { day: "numeric", month: "short", year: "numeric" })}
-                  </p>
-                  <p class="absolute inset-x-0 bottom-0 translate-y-full text-body-sm font-medium text-txt-danger transition-transform group-hover:translate-y-0 group-hover:duration-300">
-                    {h("latest.click_to_explore") || "Click to explore"}
-                  </p>
-                </div>
+              <div class="post-body">
+                <span class="post-date">{fmtDate(item.date)}</span>
+                <span class="post-title">{isMalay ? item.title_bm : item.title_en}</span>
               </div>
             </a>
           ))}
         </div>
-      </section>
-    )}
+      </div>
+    </section>
+  )}
 
-    <!-- Explore -->
-    <section class="flex flex-col items-center gap-4 py-8 lg:gap-12 lg:py-10">
-      <h2 class="text-center font-poppins text-2xl font-semibold">{h("explore.title") || "Explore"}</h2>
-      <div class="grid w-full max-w-[1000px] divide-y divide-otl-gray-200 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-4 lg:divide-y-0">
-        {exploreKeys.map(key => (
-          <a href={lp(exploreHrefs[key])} class="group flex flex-row items-center gap-4 py-3 no-underline lg:flex-col lg:items-center lg:rounded-lg lg:bg-bg-white lg:p-4 lg:text-center">
-            <div class="flex size-10 shrink-0 items-center justify-center rounded-md bg-bg-danger-100 lg:size-[54px]">
-              <svg class="size-5 text-txt-danger lg:size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                {key === "seats"         && <path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0 0 12 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18M12 6.75h.008v.008H12V6.75Z" />}
-                {key === "candidates"    && <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />}
-                {key === "parties"       && <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5" />}
-                {key === "byelections"   && <path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" />}
-                {key === "elections"     && <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z" />}
-                {key === "redelineation" && <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498 4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 0 0-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0Z" />}
-              </svg>
-            </div>
-            <div class="flex-1 lg:flex-none">
-              <p class="text-body-md font-semibold text-txt-black-900">{h(`explore.${key}.title`)}</p>
-              <p class="text-body-sm text-txt-black-500">{h(`explore.${key}.description`)}</p>
-            </div>
-            <svg class="size-4 shrink-0 text-txt-black-500 lg:hidden" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
-            </svg>
-          </a>
+  <!-- ─── What's inside ─── -->
+  <section class="sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <p class="eyebrow rv">{h("inside.eyebrow")}</p>
+          <h2 class="display rv d1">{h("inside.title")} <em>{h("inside.title_em")}</em></h2>
+        </div>
+        <p class="rv d2">{h("inside.description")}</p>
+      </div>
+
+      {features.map((f, i) => (
+        <div class:list={["feature", i % 2 === 1 && "flip"]}>
+          <div class="copy">
+            <div class="num rv">{String(i + 1).padStart(2, "0")}</div>
+            <h3 class="rv d1">{f.title}</h3>
+            <p class="rv d2">{f.description}</p>
+            <ul class="points rv d3">
+              {f.points.map(p => (
+                <li>
+                  <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d={checkIcon} clip-rule="evenodd" /></svg>
+                  <span><b>{p.b}</b> {p.t}</span>
+                </li>
+              ))}
+            </ul>
+            <a href={f.href} class="more rv d3">
+              {f.cta}
+              <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d={arrowIcon} clip-rule="evenodd" /></svg>
+            </a>
+          </div>
+
+          <div class="visual rv d1">
+            {f.id === "seats" && seatLatest && (
+              <div class="screen">
+                <div class="chrome"><i></i><i></i><i></i><span class="url">electiondata.my/seats/parlimen/{showcaseSlug}</span></div>
+                <div class="scr">
+                  <p class="label">{parlSeatLabel} · Perlis</p>
+                  <h4>{SHOWCASE_SEAT.split(",")[0]}</h4>
+                  <div class="facts">
+                    <div><span class="label">{h("inside.seats.winner")}</span><span>{seatLatest.row.name}</span><span class="muted"><span class="sw" style={`background: var(--seat-${blocOf(seatLatest.row.coalition, seatLatest.row.party)})`}></span>{seatLatest.row.party} · {seatLatest.row.coalition}</span></div>
+                    <div><span class="label">{h("inside.seats.majority")}</span><span class="big">{fmtNum(seatLatest.row.majority)}</span><span class="muted">{fmtPct(seatLatest.row.majority_perc)}</span></div>
+                    <div><span class="label">{h("inside.seats.turnout")}</span><span class="big">{fmtPct(seatLatest.row.voter_turnout_perc)}</span><span class="muted">{fmtNum(seatLatest.row.voter_turnout)}</span></div>
+                  </div>
+                  <p class="label scr-sub">{h("inside.seats.history")}</p>
+                  <table class="rows">
+                    <tbody>
+                      {seatHistory.slice(0, 7).map(({ key, row }) => (
+                        <tr>
+                          <td class="mono">{electionLabel(key)}</td>
+                          <td><span class="sw" style={`background: var(--seat-${blocOf(row.coalition, row.party)})`}></span>{row.party}</td>
+                          <td class="bar-cell"><span class="bar"><i style={`width: ${(100 * (row.majority ?? 0)) / maxMajority}%`}></i></span></td>
+                          <td class="num">{fmtNum(row.majority ?? 0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {f.id === "candidates" && topCandidates.length > 0 && (
+              <div class="screen">
+                <div class="chrome"><i></i><i></i><i></i><span class="url">electiondata.my/candidates</span></div>
+                <div class="scr">
+                  <div class="scr-headrow">
+                    <h4>{h("inside.candidates.visual_title")}</h4>
+                    <span class="legend"><span><i class="k-won"></i>{h("inside.candidates.won")}</span><span><i class="k-lost"></i>{h("inside.candidates.lost")}</span></span>
+                  </div>
+                  <ul class="cands">
+                    {topCandidates.map(c => (
+                      <li>
+                        <a href={lp(`/candidates/${c.slug}`)}>{c.name}</a>
+                        <span class="wl" style={`width: ${(100 * c.c) / maxContests}%`}>
+                          <i class="won" style={`flex: ${c.w}`}></i>
+                          <i class="lost" style={`flex: ${c.l}`}></i>
+                        </span>
+                        <span class="num">{c.w}–{c.l}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {f.id === "elections" && shares.length > 0 && latestKey && (
+              <div class="screen">
+                <div class="chrome"><i></i><i></i><i></i><span class="url">electiondata.my/elections/mys/{latestKey}</span></div>
+                <div class="scr">
+                  <div class="scr-headrow">
+                    <h4>{electionLabel(latestKey)}</h4>
+                    <span class="legend"><span><i class="k-seat"></i>{h("inside.elections.seat_share")}</span><span><i class="k-vote"></i>{h("inside.elections.vote_share")}</span></span>
+                  </div>
+                  <ul class="shares">
+                    {shares.map(s => (
+                      <li>
+                        <span class="who"><span class="sw" style={`background: var(--seat-${s.k})`}></span>{s.label}</span>
+                        <span class="pair">
+                          <span class="row"><i class="seat-bar" style={`width: ${(100 * s.seatPct) / maxShare}%; background: var(--seat-${s.k})`}></i><b>{fmtPct(s.seatPct)}</b></span>
+                          <span class="row"><i class="vote-bar" style={`width: ${(100 * s.votePct) / maxShare}%`}></i><span>{fmtPct(s.votePct)}</span></span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {f.id === "build" && apiSample.length > 0 && (
+              <div class="screen code">
+                <div class="chrome"><i></i><i></i><i></i><span class="url">api.electiondata.my</span></div>
+                <pre class="req"><span class="c-m">GET</span> /v1/seats/results?slug={showcaseSlug}</pre>
+                <pre class="res">{"{\n  "}<span class="c-k">"results"</span>{": [\n    {\n"}{apiSample.map(([k, v], i) => (
+                  <Fragment><span>{"      "}</span><span class="c-k">"{k}"</span>{": "}<span class:list={[v.startsWith('"') ? "c-s" : "c-n"]}>{v}</span>{i < apiSample.length - 1 ? ",\n" : "\n"}</Fragment>
+                ))}{"    },\n    "}<span class="c-c">{`// … ${seatHistory.length - 1} more`}</span>{"\n  ]\n}"}</pre>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- ─── Principles ─── -->
+  <section class="sec sec-last">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <p class="eyebrow rv">{h("trust.eyebrow")}</p>
+          <h2 class="display rv d1">{h("trust.title")}</h2>
+        </div>
+      </div>
+      <div class="principles">
+        {([
+          { key: "research", href: lp("/research") },
+          { key: "neutral",  href: lp("/about") },
+        ]).map((item, i) => (
+          <div class:list={["principle rv", `d${i + 1}`]}>
+            <h3>{h(`trust.${item.key}.title`)}</h3>
+            <p>{h(`trust.${item.key}.description`)}</p>
+            <a href={item.href} class="more">
+              {h(`trust.${item.key}.link`)}
+              <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d={arrowIcon} clip-rule="evenodd" /></svg>
+            </a>
+          </div>
         ))}
       </div>
-    </section>
-
-    <!-- Trust -->
-    <section class="flex flex-col items-center gap-6 pb-8 pt-4 lg:gap-12 lg:pb-16">
-      <h2 class="text-center font-poppins text-2xl font-semibold">{h("trust.title") || "Election data you can trust"}</h2>
-      <div class="flex w-full max-w-[1000px] flex-col gap-4 lg:flex-row lg:gap-8">
-        <div class="flex flex-1 flex-col gap-4 rounded-lg border border-otl-gray-200 bg-gradient-to-r from-bg-dialog to-bg-gray-50 p-5 lg:gap-6 lg:p-[30px]">
-          <div class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-otl-gray-200 shadow-button lg:size-[52px]">
-            <svg class="size-5 text-txt-black-700 lg:size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 15.803 7.5 7.5 0 0 0 15.803 15.803Z" /></svg>
-          </div>
-          <div class="flex flex-col gap-2">
-            <h3 class="text-body-lg font-semibold">{h("trust.research.title")}</h3>
-            <p class="text-sm leading-5 text-txt-black-500">{h("trust.research.description")}</p>
-          </div>
-          <a href={lp("/research")} class="flex items-center gap-1 text-sm font-medium text-txt-danger no-underline hover:underline">
-            {h("trust.research.link") || "View research"}
-            <svg class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" /></svg>
-          </a>
-        </div>
-        <div class="flex flex-1 flex-col gap-4 rounded-lg border border-otl-gray-200 bg-gradient-to-r from-bg-dialog to-bg-gray-50 p-5 lg:gap-6 lg:p-[30px]">
-          <div class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-otl-gray-200 shadow-button lg:size-[52px]">
-            <svg class="size-5 text-txt-black-700 lg:size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0 0 12 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 0 1-2.031.352 5.988 5.988 0 0 1-2.031-.352c-.483-.174-.711-.703-.589-1.202L18.75 4.97Zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 0 1-2.031.352 5.989 5.989 0 0 1-2.031-.352c-.483-.174-.711-.703-.589-1.202L5.25 5.49Z" /></svg>
-          </div>
-          <div class="flex flex-col gap-2">
-            <h3 class="text-body-lg font-semibold">{h("trust.neutral.title")}</h3>
-            <p class="text-sm leading-5 text-txt-black-500">{h("trust.neutral.description")}</p>
-          </div>
-          <a href={lp("/about")} class="flex items-center gap-1 text-sm font-medium text-txt-danger no-underline hover:underline">
-            {h("trust.neutral.link") || "Learn more"}
-            <svg class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" /></svg>
-          </a>
-        </div>
-      </div>
-    </section>
-
-  </div>
+    </div>
+  </section>
+</div>
 </Layout>
 
 <style>
-  /* Theme-aware map thumbnails */
+  /* ── Tokens: the site's theme variables, named for this page ── */
+  .home {
+    --ink: rgb(var(--txt-black-900));
+    --body: rgb(var(--txt-black-700));
+    --muted: rgb(var(--txt-black-500));
+    --line: rgb(var(--otl-gray-200));
+    --line-2: rgb(var(--otl-gray-300));
+    --paper: rgb(var(--bg-white));
+    --wash: rgb(var(--bg-washed));
+    --red: rgb(var(--txt-danger));
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    --sans: Inter, ui-sans-serif, system-ui, sans-serif;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 40px 90px -40px rgba(0, 0, 0, 0.28);
+
+    /* Bloc colours. GE-15 blocs follow the elections map palette; dark mode lifts the darkest. */
+    --seat-PERIKATAN: #2f4fb0; --seat-BN: #031a93; --seat-SF: #b91c1c; --seat-GR: #7c3aed;
+    --seat-APU: #0f8a3c;      --seat-BA: #ea7a24; --seat-PR: #e4572e; --seat-PH: #d7292f;
+    --seat-GS: #0f8a3c;       --seat-PN: #6cb332; --seat-GPS: #475569; --seat-GRS: #5bc5f0;
+    --seat-PAS: #0f8a3c;      --seat-DAP: #e11d48; --seat-WARISAN: #14b8a6; --seat-OTHER: #cbd5e1;
+
+    font-family: var(--sans);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  :global(.dark) .home {
+    --shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 40px 90px -40px rgba(0, 0, 0, 0.9);
+    --seat-PERIKATAN: #6d8cf5; --seat-BN: #5b7cfa; --seat-GPS: #94a3b8; --seat-OTHER: #52525b;
+    --seat-APU: #22c55e; --seat-GS: #22c55e; --seat-PAS: #22c55e;
+  }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+  @media (max-width: 640px) { .wrap { padding: 0 16px; } }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .display {
+    font-family: var(--sans);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+  }
+  .display em { font-style: normal; color: var(--muted); }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 44px; padding: 0 20px;
+    border-radius: 10px; border: 1px solid transparent;
+    font: 500 15px/1 var(--sans);
+    white-space: nowrap; text-decoration: none; cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, transform 0.1s var(--ease);
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn svg { width: 16px; height: 16px; }
+  .btn-primary { background: var(--ink); color: var(--paper); }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-ghost { border-color: var(--line); background: var(--paper); color: var(--ink); }
+  .btn-ghost:hover { border-color: var(--line-2); background: var(--wash); }
+  .btn-sm { height: 34px; padding: 0 12px; font-size: 13px; border-radius: 8px; gap: 6px; }
+  .btn-sm svg { width: 14px; height: 14px; }
+
+  /* ── Hero ── */
+  .hero { position: relative; isolation: isolate; padding-top: 72px; }
+  .hero::before {
+    content: "";
+    position: absolute; inset: 0 0 auto; height: 760px;
+    z-index: -1; pointer-events: none;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 64px 64px;
+    background-position: center -1px;
+    opacity: 0.6;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%);
+  }
+  .hero-title {
+    margin-top: 20px;
+    max-width: 13ch;
+    font-size: clamp(46px, 7.4vw, 96px);
+    line-height: 0.98;
+  }
+  .lede {
+    margin-top: 24px;
+    max-width: 580px;
+    white-space: pre-line;
+    font-size: 20px;
+    line-height: 1.55;
+    color: var(--body);
+  }
+  @media (max-width: 640px) {
+    .hero { padding-top: 48px; }
+    .lede { font-size: 17px; }
+  }
+
+  /* ── Search ── */
+  .omnibox { margin-top: 36px; max-width: 640px; }
+  .seg { display: flex; gap: 22px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .seg button {
+    padding: 0 0 10px; margin-bottom: -1px;
+    border: 0; border-bottom: 2px solid transparent; background: none;
+    font: 500 14px/1 var(--sans); color: var(--muted);
+    white-space: nowrap; cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+  .search {
+    position: relative;
+    display: flex; align-items: center;
+    margin-top: 16px; height: 56px;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--paper);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px -20px rgba(0, 0, 0, 0.25);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .search:focus-within { border-color: var(--line-2); box-shadow: 0 0 0 4px rgb(var(--otl-gray-200) / 0.6), 0 12px 32px -20px rgba(0, 0, 0, 0.25); }
+  .search-icon { width: 18px; height: 18px; margin-left: 18px; color: var(--muted); flex-shrink: 0; }
+  .omnibox-input {
+    flex: 1; min-width: 0; height: 100%;
+    padding: 0 14px; border: 0; background: transparent;
+    font: 400 16px var(--sans); color: var(--ink);
+  }
+  .omnibox-input::placeholder { color: var(--muted); }
+  .omnibox-input:focus { outline: none; box-shadow: none; }
+  .search kbd {
+    margin-right: 14px; padding: 3px 7px;
+    border: 1px solid var(--line); border-radius: 6px;
+    font: 500 11px var(--mono); color: var(--muted);
+  }
+  @media (max-width: 640px) { .search kbd { display: none; } }
+
+  .omnibox-list {
+    position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 50;
+    max-height: 360px; overflow-y: auto;
+    padding: 6px; list-style: none;
+    border: 1px solid var(--line); border-radius: 12px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+  }
+  .omnibox-list :global(.grp) {
+    padding: 10px 10px 4px;
+    font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .omnibox-list :global(.opt) {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 8px;
+    font-size: 14px; color: var(--body);
+    cursor: pointer; user-select: none;
+  }
+  .omnibox-list :global(.opt span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .omnibox-list :global(.opt.active) { background: var(--wash); color: var(--ink); }
+  .omnibox-list :global(.opt img) { height: 16px; width: auto; flex-shrink: 0; border: 1px solid var(--line); }
+  .omnibox-list :global(.empty) { padding: 8px 10px; font-size: 14px; color: var(--muted); }
+
+  .cta { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .fine { margin-left: 8px; font-size: 14px; color: var(--muted); }
+
+  /* ── Panel: parliament through time ── */
+  .panel {
+    margin-top: 72px;
+    border: 1px solid var(--line); border-radius: 16px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .panel-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hemi-heading { margin-top: 6px; display: flex; align-items: baseline; gap: 12px; }
+  .hemi-election { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .hemi-date { font-size: 14px; color: var(--muted); }
+  .panel-actions { display: flex; gap: 8px; }
+
+  .hemi-body {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 48px; align-items: center;
+    padding: 32px 40px 28px;
+  }
+  @media (max-width: 860px) {
+    .hemi-body { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 20px; }
+  }
+  .hemi-chart { position: relative; }
+  .hemi-svg { display: block; width: 100%; overflow: visible; }
+  .hemi-axis { stroke: var(--line-2); stroke-width: 0.6; stroke-dasharray: 2 2; }
+  .hemi-centre {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center;
+    pointer-events: none;
+  }
+  .hemi-total { font-size: clamp(36px, 5vw, 56px); font-weight: 600; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hemi-sub { margin-top: 6px; font: 500 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+  .seat { transition: transform 0.7s var(--ease), fill 0.45s ease; }
+  .hemi-intro .seat { transform: translate(0px, 0px) scale(0) !important; transition: none; }
+
+  .hemi-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .hemi-table :global(td) { padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .hemi-table :global(tr:first-child td) { border-top: 1px solid var(--line); }
+  .hemi-table :global(td:first-child) { white-space: nowrap; color: var(--ink); font-weight: 500; }
+  .hemi-majority { margin-top: 12px; font-size: 13px; color: var(--muted); }
+
+  .home :global(.sw) { display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 2px; vertical-align: -1px; }
+  .home :global(.bar-cell) { width: 100%; padding: 0 16px !important; }
+  .home :global(.bar) { display: block; height: 4px; border-radius: 2px; background: var(--wash); overflow: hidden; }
+  .home :global(.bar i) { display: block; height: 100%; border-radius: 2px; background: var(--ink); transition: width 0.6s var(--ease); }
+  .home :global(.num) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+
+  .hemi-timeline { display: grid; padding: 14px 24px 16px; border-top: 1px solid var(--line); background: rgb(var(--bg-washed) / 0.5); }
+  .hemi-step {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 4px 0; border: 0; background: none; cursor: pointer;
+  }
+  .hemi-step .tick { width: 1px; height: 10px; background: var(--line-2); transition: height 0.2s var(--ease), background-color 0.2s; }
+  .hemi-step .yr { font: 500 11px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; transition: color 0.2s; }
+  .hemi-step:hover .tick { background: var(--ink); }
+  .hemi-step:hover .yr { color: var(--ink); }
+  .hemi-step[aria-pressed="true"] .tick { width: 2px; height: 16px; background: var(--ink); }
+  .hemi-step[aria-pressed="true"] .yr { color: var(--ink); font-weight: 600; visibility: visible; }
+  .hemi-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+  @media (max-width: 640px) {
+    .hemi-timeline { padding: 12px 12px 14px; }
+    .yr-minor { visibility: hidden; }
+  }
+
+  /* ── Stats ── */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: 56px;
+    border-top: 1px solid var(--line);
+  }
+  .stats > div { display: flex; flex-direction: column-reverse; gap: 6px; padding: 28px 0 0 28px; border-left: 1px solid var(--line); }
+  .stats > div:first-child { padding-left: 0; border-left: 0; }
+  .stats dd { font-size: clamp(32px, 4vw, 48px); font-weight: 600; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stats dt { font-size: 14px; color: var(--muted); }
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stats > div { padding: 24px 0 24px 20px; }
+    .stats > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+    .stats > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  }
+
+  /* ── Sections ── */
+  .sec { padding-top: 140px; }
+  .sec-last { padding-bottom: 140px; }
+  .sec-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: end; }
+  .sec-head h2 { margin-top: 16px; font-size: clamp(36px, 5vw, 64px); line-height: 1.02; }
+  .sec-head > p { justify-self: end; max-width: 480px; font-size: 18px; line-height: 1.55; color: var(--body); }
+  @media (max-width: 900px) {
+    .sec { padding-top: 96px; }
+    .sec-last { padding-bottom: 96px; }
+    .sec-head { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .sec-head > p { justify-self: start; }
+  }
+
+  /* ── Latest ── */
+  .latest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 56px; }
+  .post {
+    display: flex; flex-direction: column; min-width: 0;
+    text-decoration: none; color: inherit;
+  }
+  .post-img {
+    position: relative; aspect-ratio: 1200 / 630; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--wash);
+  }
+  .post-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); }
+  .post:hover .post-img img { transform: scale(1.025); }
+  .post-body { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; }
+  .post-date { font: 500 12px var(--mono); letter-spacing: 0.04em; color: var(--muted); }
+  .post-title { font-size: 16px; font-weight: 500; line-height: 1.4; color: var(--ink); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 0.15s; }
+  .post:hover .post-title { text-decoration-color: var(--line-2); }
+  .post-lead { grid-column: span 2; grid-row: span 2; }
+  .post-lead .post-title { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+  @media (max-width: 960px) {
+    .latest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .post-lead { grid-row: auto; }
+  }
+  @media (max-width: 560px) {
+    .latest { grid-template-columns: minmax(0, 1fr); }
+    .post-lead { grid-column: auto; }
+    .post-lead .post-title { font-size: 20px; }
+  }
+
   .img-dark { display: none; }
   :global(.dark) .img-dark { display: block; }
   :global(.dark) .img-light { display: none; }
+
+  /* ── Features ── */
+  .feature {
+    display: grid; grid-template-columns: 5fr 7fr;
+    gap: 72px; align-items: center;
+    padding-top: 120px;
+  }
+  .feature.flip { grid-template-columns: 7fr 5fr; }
+  .feature.flip .copy { order: 2; }
+  .num {
+    display: flex; align-items: center; gap: 14px;
+    font: 500 14px var(--mono); color: var(--muted);
+  }
+  .num::after { content: ""; width: 48px; height: 1px; background: var(--line-2); }
+  .copy h3 { margin-top: 18px; font-size: clamp(30px, 3.4vw, 44px); font-weight: 600; letter-spacing: -0.035em; line-height: 1.08; color: var(--ink); }
+  .copy > p { margin-top: 18px; font-size: 17px; line-height: 1.6; color: var(--body); }
+  .points { margin-top: 26px; list-style: none; border-top: 1px solid var(--line); }
+  .points li {
+    display: grid; grid-template-columns: 18px 1fr; gap: 12px;
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+    font-size: 15px; line-height: 1.5; color: var(--body);
+  }
+  .points svg { width: 16px; height: 16px; margin-top: 3px; color: var(--ink); }
+  .points b { font-weight: 600; color: var(--ink); }
+  .more {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 24px;
+    font-size: 15px; font-weight: 500; color: var(--ink); text-decoration: none;
+  }
+  .more svg { width: 16px; height: 16px; transition: transform 0.2s var(--ease); }
+  .more:hover svg { transform: translateX(3px); }
+  @media (max-width: 960px) {
+    .feature, .feature.flip { grid-template-columns: minmax(0, 1fr); gap: 40px; padding-top: 88px; }
+    .feature.flip .copy { order: 0; }
+  }
+
+  /* ── Drawn screens ── */
+  .screen {
+    border: 1px solid var(--line); border-radius: 16px;
+    background: var(--paper);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    font-size: 13px; line-height: 1.45;
+  }
+  .screen .chrome {
+    display: flex; align-items: center; gap: 7px;
+    height: 36px; padding: 0 14px;
+    border-bottom: 1px solid var(--line);
+    background: rgb(var(--bg-washed) / 0.6);
+    border-radius: 0;
+  }
+  .screen .chrome > i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .screen .chrome .url {
+    margin: 0 auto; transform: translateX(-24px);
+    max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 3px 14px; border: 1px solid var(--line); border-radius: 7px;
+    background: var(--paper);
+    font: 11.5px var(--mono); color: var(--muted);
+  }
+  .scr { padding: 24px 28px 28px; }
+  .scr h4 { margin-top: 4px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+  .scr-sub { margin-top: 24px; }
+  .scr-headrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .scr-headrow h4 { margin-top: 0; }
+  .muted { color: var(--muted); }
+  .mono { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  .facts { display: grid; grid-template-columns: 1.4fr 1fr 1fr; margin-top: 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .facts > div { display: flex; flex-direction: column; gap: 4px; padding: 14px 0 14px 16px; border-left: 1px solid var(--line); min-width: 0; }
+  .facts > div:first-child { padding-left: 0; border-left: 0; }
+  .facts span:nth-child(2) { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .facts .big { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .facts .sw { margin-right: 6px; }
+  @media (max-width: 560px) {
+    .facts { grid-template-columns: 1fr 1fr; }
+    .facts > div:first-child { grid-column: span 2; border-bottom: 1px solid var(--line); }
+    .facts > div:nth-child(2) { padding-left: 0; border-left: 0; }
+  }
+
+  .rows { width: 100%; margin-top: 8px; border-collapse: collapse; }
+  .rows td { padding: 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--ink); }
+  .rows td:first-child { width: 64px; }
+  .rows td:nth-child(2) { width: 92px; font-weight: 500; }
+  .rows :global(.bar i) { background: var(--line-2); }
+  .rows :global(tr:first-child .bar i) { background: var(--ink); }
+
+  .legend { display: inline-flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; }
+  .k-won, .won { background: var(--ink); }
+  .k-lost, .lost { background: var(--line-2); }
+  .k-seat { background: var(--ink); }
+  .k-vote { background: var(--line-2); }
+
+  .cands { margin-top: 18px; list-style: none; border-top: 1px solid var(--line); }
+  .cands li {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 44px;
+    align-items: center; gap: 16px;
+    padding: 11px 0; border-bottom: 1px solid var(--line);
+  }
+  .cands a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink); text-decoration: none; }
+  .cands a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .wl { display: flex; gap: 2px; height: 8px; }
+  .wl i { border-radius: 2px; min-width: 0; }
+
+  .shares { margin-top: 18px; list-style: none; border-top: 1px solid var(--line); }
+  .shares li {
+    display: grid; grid-template-columns: 110px minmax(0, 1fr);
+    align-items: center; gap: 16px;
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  .shares .who { font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shares .pair { display: flex; flex-direction: column; gap: 4px; }
+  .shares .row { display: flex; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .shares .row b { font-weight: 600; color: var(--ink); }
+  .shares .row i { height: 8px; border-radius: 2px; flex-shrink: 0; min-width: 2px; }
+  .vote-bar { background: var(--line-2); }
+
+  .code pre {
+    margin: 0; padding: 18px 24px;
+    font: 12.5px/1.7 var(--mono); color: var(--ink);
+    white-space: pre; overflow-x: auto;
+  }
+  .code .req { border-bottom: 1px solid var(--line); background: rgb(var(--bg-washed) / 0.35); }
+  .c-m { font-weight: 600; color: var(--red); }
+  .c-k { color: var(--muted); }
+  .c-s { color: var(--ink); }
+  .c-n { color: var(--red); }
+  .c-c { color: var(--muted); font-style: italic; }
+
+  /* ── Principles ── */
+  .principles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; margin-top: 56px; }
+  .principle { padding-top: 24px; border-top: 1px solid var(--ink); }
+  .principle h3 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+  .principle p { margin-top: 12px; max-width: 520px; font-size: 16px; line-height: 1.6; color: var(--body); }
+  @media (max-width: 760px) { .principles { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+
+  /* ── Reveal on scroll ── */
+  .rv-on .rv { opacity: 0; transform: translateY(18px); transition: opacity 0.9s var(--ease), transform 0.9s var(--ease); }
+  .rv-on .rv.in { opacity: 1; transform: none; }
+  .rv-on .rv.d1 { transition-delay: 0.08s; }
+  .rv-on .rv.d2 { transition-delay: 0.16s; }
+  .rv-on .rv.d3 { transition-delay: 0.24s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .seat, .home :global(.bar i) { transition: none; }
+  }
 </style>
 
 <script>
-  // ── Tabs ──────────────────────────────────────────────────────────────────
-  const tabBtns  = document.querySelectorAll<HTMLButtonElement>(".tab-btn");
-  const tabPanels = document.querySelectorAll<HTMLElement>(".tab-panel");
+  import { hemicycle } from "@src/lib/hemicycle";
 
-  const ACTIVE_CLASSES   = ["rounded-md", "border", "border-otl-gray-200", "bg-bg-dialog-active", "text-txt-black-900", "shadow-button"];
-  const INACTIVE_CLASSES = ["text-txt-black-500"];
-
-  function activateTab(index: number) {
-    tabBtns.forEach((btn, i) => {
-      if (i === index) {
-        btn.classList.add(...ACTIVE_CLASSES);
-        btn.classList.remove(...INACTIVE_CLASSES);
-      } else {
-        btn.classList.remove(...ACTIVE_CLASSES);
-        btn.classList.add(...INACTIVE_CLASSES);
-      }
-    });
-    tabPanels.forEach((panel, i) => panel.classList.toggle("hidden", i !== index));
-  }
-
-  tabBtns.forEach(btn => btn.addEventListener("click", () => activateTab(Number(btn.dataset.index))));
-
-  // ── Combobox ──────────────────────────────────────────────────────────────
   function esc(s: string) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  function initCombobox(wrapper: HTMLElement) {
-    const type     = wrapper.dataset.type!;
-    const selectId = wrapper.dataset.select!;
-    const selectEl = document.getElementById(selectId) as HTMLSelectElement | null;
-    if (!selectEl) return;
+  // ── Reveal on scroll ──────────────────────────────────────────────────────
+  const home = document.querySelector<HTMLElement>(".home");
+  if (home?.classList.contains("rv-on")) {
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add("in");
+        io.unobserve(e.target);
+      }
+    }, { rootMargin: "0px 0px -8% 0px" });
+    home.querySelectorAll(".rv").forEach(el => io.observe(el));
+  }
 
-    const allOptions = Array.from(selectEl.options)
-      .filter(o => o.value)
-      .map(o => ({ value: o.value, label: o.text.trim(), partyType: o.dataset.partyType, imgKey: o.dataset.imgKey }));
+  // ── Search ────────────────────────────────────────────────────────────────
+  type Opt = { type: string; value: string; label: string; partyType?: string; imgKey?: string };
 
-    const input = wrapper.querySelector<HTMLInputElement>(".combobox-input")!;
-    const btn   = wrapper.querySelector<HTMLButtonElement>(".combobox-btn")!;
-    const list  = wrapper.querySelector<HTMLUListElement>(".combobox-list")!;
-    let selected = "";
+  const omni = document.querySelector<HTMLElement>(".omnibox");
+  if (omni) {
+    const input = omni.querySelector<HTMLInputElement>(".omnibox-input")!;
+    const list  = omni.querySelector<HTMLUListElement>(".omnibox-list")!;
+    const tabs  = [...omni.querySelectorAll<HTMLButtonElement>(".seg button")];
+    const groupLabels: Record<string, string> = JSON.parse(omni.dataset.groupLabels ?? "{}");
+    const noResults = omni.dataset.noResults ?? "";
+    const TYPES = ["seat", "candidate", "party", "election"];
+
+    const options: Opt[] = [...omni.querySelectorAll<HTMLSelectElement>(".omnibox-source")].flatMap(sel =>
+      [...sel.options].filter(o => o.value).map(o => ({
+        type: sel.dataset.type!, value: o.value, label: o.text.trim(),
+        partyType: o.dataset.partyType, imgKey: o.dataset.imgKey,
+      })),
+    );
+
+    let filter = "all";
     let activeIdx = -1;
-
-    // All four targets have an ms-MY counterpart, so the prefix applies unconditionally.
+    let shown: Opt[] = [];
     const localePrefix = window.location.pathname.startsWith("/ms-MY") ? "/ms-MY" : "";
 
-    function href(val: string) {
-      if (type === "party") {
-        const opt = allOptions.find(o => o.value === val);
-        const section = opt?.partyType === "coalition" ? "coalitions" : "parties";
-        return `${localePrefix}/${section}/${val}/mys`;
-      }
-      if (type === "candidate") return `${localePrefix}/candidates/${val}`;
-      if (type === "election")  return `${localePrefix}/elections/${val}`;
-      return `${localePrefix}/seats/${val}`;
+    function href(o: Opt) {
+      if (o.type === "party") return `${localePrefix}/${o.partyType === "coalition" ? "coalitions" : "parties"}/${o.value}/mys`;
+      if (o.type === "candidate") return `${localePrefix}/candidates/${o.value}`;
+      if (o.type === "election")  return `${localePrefix}/elections/${o.value}`;
+      return `${localePrefix}/seats/${o.value}`;
     }
 
-    list.addEventListener("mousedown", (e: MouseEvent) => {
-      const li = (e.target as Element).closest<HTMLLIElement>("li[data-value]");
-      if (!li) return;
-      e.preventDefault();
-      selected = li.dataset.value!;
-      input.value = allOptions.find(o => o.value === selected)?.label ?? "";
-      list.classList.add("hidden");
-      window.location.href = href(selected);
-    });
+    function itemHtml(o: Opt, i: number) {
+      let lead = "";
+      if (o.type === "party") {
+        const folder = o.partyType === "coalition" ? "coalitions" : "parties";
+        lead = `<img src="/static/images/${folder}/${esc(o.imgKey ?? "")}.png" alt="" width="32" height="16" onerror="this.style.visibility='hidden'" />`;
+      } else if (o.type === "election") {
+        lead = `<img src="/static/images/states/${esc(o.value.split("/")[0])}.jpeg" alt="" onerror="this.style.visibility='hidden'" />`;
+      }
+      return `<li role="option" data-i="${i}" class="opt">${lead}<span>${esc(o.label)}</span></li>`;
+    }
 
-    function render(options: typeof allOptions) {
+    function render() {
+      const tokens = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const match = (o: Opt) => tokens.every(t => o.label.toLowerCase().includes(t));
       activeIdx = -1;
-      const items = options.slice(0, 150);
-      if (options.length === 0) {
-        list.innerHTML = `<li class="px-4 py-2 text-sm italic text-txt-black-500">No results</li>`;
-        return;
-      }
 
-      if (type === "party") {
-        list.innerHTML = items.map(o => {
-          const folder = o.partyType === "coalition" ? "coalitions" : "parties";
-          const pillCls = o.partyType === "coalition"
-            ? "border-blue-400 bg-blue-50/60 text-blue-600"
-            : "border-red-400 bg-red-50/60 text-red-600";
-          const pillText = o.partyType === "coalition" ? "Coalition" : "Party";
-          return `<li class="flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-sm text-txt-black-700 hover:bg-bg-black-50" data-value="${esc(o.value)}">
-            <span class="relative flex h-4 w-8 shrink-0 items-center justify-center outline outline-1 outline-otl-gray-200 text-xs text-txt-black-400">
-              ?
-              <img src="/static/images/${folder}/${esc(o.imgKey)}.png" alt="" width="32" height="16"
-                   class="absolute inset-0 h-full w-full object-contain opacity-0"
-                   onload="this.style.opacity='1'" onerror="this.remove()" />
-            </span>
-            <span class="grow truncate">${esc(o.label)}</span>
-            <span class="ml-auto shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${pillCls}">${pillText}</span>
-          </li>`;
-        }).join("");
-      } else if (type === "election") {
-        list.innerHTML = items.map(o => {
-          const stateKey = o.value.split("/")[0];
-          return `<li class="flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-sm text-txt-black-700 hover:bg-bg-black-50" data-value="${esc(o.value)}">
-            <img src="/static/images/states/${stateKey}.jpeg" alt="" class="h-4 w-auto shrink-0 border border-otl-gray-200" onerror="this.style.display='none'" />
-            <span class="grow truncate">${esc(o.label)}</span>
-          </li>`;
-        }).join("");
-      } else {
-        list.innerHTML = items.map(o =>
-          `<li class="cursor-pointer truncate px-4 py-2 text-sm text-txt-black-700 hover:bg-bg-black-50" data-value="${esc(o.value)}">${esc(o.label)}</li>`
+      if (filter === "all") {
+        const perGroup = tokens.length ? 5 : 3;
+        const groups = TYPES
+          .map(type => ({ type, items: options.filter(o => o.type === type && match(o)).slice(0, perGroup) }))
+          .filter(g => g.items.length);
+        shown = groups.flatMap(g => g.items);
+        let i = 0;
+        list.innerHTML = groups.map(g =>
+          `<li class="grp" role="presentation">${esc(groupLabels[g.type] ?? g.type)}</li>` + g.items.map(o => itemHtml(o, i++)).join(""),
         ).join("");
+      } else {
+        shown = options.filter(o => o.type === filter && match(o)).slice(0, 150);
+        list.innerHTML = shown.map(itemHtml).join("");
       }
+      if (!shown.length) list.innerHTML = `<li class="empty">${esc(noResults)}</li>`;
     }
+
+    function open()  { render(); list.hidden = false; input.setAttribute("aria-expanded", "true"); }
+    function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); activeIdx = -1; }
+    function go(i: number) { const o = shown[i]; if (o) window.location.href = href(o); }
 
     function highlight(idx: number) {
-      const items = [...list.querySelectorAll<HTMLLIElement>("li[data-value]")];
-      items.forEach((li, i) => {
-        if (i === idx) li.classList.add("bg-bg-black-50");
-        else li.classList.remove("bg-bg-black-50");
-      });
+      const items = [...list.querySelectorAll<HTMLLIElement>(".opt")];
+      items.forEach((li, i) => li.classList.toggle("active", i === idx));
       activeIdx = idx;
-      if (idx >= 0) items[idx]?.scrollIntoView({ block: "nearest" });
+      items[idx]?.scrollIntoView({ block: "nearest" });
     }
 
-    function open() {
-      const q = input.value.toLowerCase().trim();
-      if (!q) {
-        render(allOptions);
-        list.classList.remove("hidden");
-        return;
-      }
-      const tokens = q.split(/\s+/);
-      render(allOptions.filter(o => tokens.every(tok => o.label.toLowerCase().includes(tok))));
-      list.classList.remove("hidden");
-    }
+    tabs.forEach(tab => tab.addEventListener("click", () => {
+      tabs.forEach(t => t.setAttribute("aria-selected", String(t === tab)));
+      filter = tab.dataset.type!;
+      input.placeholder = tab.dataset.placeholder ?? "";
+      input.focus();
+      open();
+    }));
 
-    function close() { list.classList.add("hidden"); activeIdx = -1; }
+    list.addEventListener("mousedown", e => {
+      const li = (e.target as Element).closest<HTMLLIElement>(".opt");
+      if (!li) return;
+      e.preventDefault();
+      go(Number(li.dataset.i));
+    });
+    list.addEventListener("mousemove", e => {
+      const li = (e.target as Element).closest<HTMLLIElement>(".opt");
+      if (li && Number(li.dataset.i) !== activeIdx) highlight(Number(li.dataset.i));
+    });
 
-    let _debounceTimer: ReturnType<typeof setTimeout>;
-    input.addEventListener("input",  () => { selected = ""; clearTimeout(_debounceTimer); _debounceTimer = setTimeout(open, 200); });
-    input.addEventListener("focus",  open);
-    input.addEventListener("blur",   () => setTimeout(close, 150));
-    input.addEventListener("keydown", (e: KeyboardEvent) => {
-      const items = [...list.querySelectorAll<HTMLLIElement>("li[data-value]")];
-      const isOpen = !list.classList.contains("hidden");
+    let debounce: ReturnType<typeof setTimeout>;
+    input.addEventListener("input", () => { clearTimeout(debounce); debounce = setTimeout(open, 120); });
+    input.addEventListener("focus", open);
+    input.addEventListener("blur",  () => setTimeout(close, 150));
+    input.addEventListener("keydown", e => {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        if (!isOpen) { open(); return; }
-        highlight(Math.min(activeIdx + 1, items.length - 1));
+        if (list.hidden) return open();
+        highlight(Math.min(activeIdx + 1, shown.length - 1));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        if (!isOpen) return;
-        highlight(Math.max(activeIdx - 1, 0));
+        if (!list.hidden) highlight(Math.max(activeIdx - 1, 0));
       } else if (e.key === "Enter") {
-        if (isOpen && activeIdx >= 0 && items[activeIdx]) {
-          e.preventDefault();
-          selected = items[activeIdx].dataset.value!;
-          input.value = allOptions.find(o => o.value === selected)?.label ?? "";
-          close();
-          window.location.href = href(selected);
-        }
+        if (!list.hidden && shown.length) { e.preventDefault(); go(Math.max(activeIdx, 0)); }
       } else if (e.key === "Escape") {
         close();
       }
     });
-    btn.addEventListener("click",    () => { if (selected) window.location.href = href(selected); else input.focus(); });
-    document.addEventListener("click", e => { if (!wrapper.contains(e.target as Node)) close(); });
+
+    // Cmd/Ctrl+K focuses the search
+    document.addEventListener("keydown", e => {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        input.value = "";
+        input.focus();
+      }
+    });
   }
 
-  document.querySelectorAll<HTMLElement>(".combobox").forEach(initCombobox);
+  // ── Parliament hemicycle ──────────────────────────────────────────────────
+  type Group = { k: string; n: number; label: string };
+  type GE = { label: string; year: string; date: string; total: number; majority: string; href: string; groups: Group[] };
 
-  // ── Cmd/Ctrl+K shortcut ───────────────────────────────────────────────────
-  document.addEventListener("keydown", (e: KeyboardEvent) => {
-    if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      const activePanel = [...tabPanels].find(p => !p.classList.contains("hidden"));
-      const input = activePanel?.querySelector<HTMLInputElement>(".combobox-input");
-      if (input) { input.value = ""; input.focus(); }
+  const hemi = document.querySelector<HTMLElement>(".hemi");
+  if (hemi) {
+    const history: GE[] = JSON.parse(hemi.dataset.history ?? "[]");
+    const seats = [...hemi.querySelectorAll<SVGCircleElement>(".seat")];
+    const steps = [...hemi.querySelectorAll<HTMLButtonElement>(".hemi-step")];
+    const $ = (sel: string) => hemi.querySelector<HTMLElement>(sel)!;
+    const R = 100;
+
+    function show(i: number) {
+      const ge = history[i];
+      const { points, dot } = hemicycle(ge.total);
+      const fills = ge.groups.flatMap(g => Array<string>(g.n).fill(g.k));
+      seats.forEach((c, j) => {
+        const p = points[j];
+        c.style.transitionDelay = `${Math.round((j / seats.length) * 250)}ms`;
+        c.style.transform = p ? `translate(${p.x * R}px, ${p.y * R}px) scale(${dot * R})` : "translate(0px, 0px) scale(0)";
+        if (p) c.style.fill = `var(--seat-${fills[j]})`;
+      });
+
+      $(".hemi-election").textContent = ge.label;
+      $(".hemi-date").textContent = ge.date;
+      $(".hemi-total").textContent = String(ge.total);
+      $(".hemi-majority").textContent = ge.majority;
+      hemi.querySelector<HTMLAnchorElement>(".hemi-link")!.href = ge.href;
+      hemi.querySelector(".hemi-svg")!.setAttribute("aria-label", `${ge.label}: ${ge.groups.map(g => `${g.label} ${g.n}`).join(", ")}`);
+      $(".hemi-rows").innerHTML = ge.groups.map(g =>
+        `<tr>
+          <td><span class="sw" style="background: var(--seat-${esc(g.k)})"></span>${esc(g.label)}</td>
+          <td class="bar-cell"><span class="bar"><i style="width: ${(100 * g.n) / ge.total}%; background: var(--seat-${esc(g.k)})"></i></span></td>
+          <td class="num">${g.n}</td>
+        </tr>`).join("");
+      steps.forEach((s, j) => s.setAttribute("aria-pressed", String(j === i)));
     }
-  });
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function stop() { clearTimeout(timer); timer = undefined; }
+    function play(from = 0) {
+      stop();
+      let i = from;
+      const tick = () => {
+        show(i);
+        if (++i < history.length) timer = setTimeout(tick, 700);
+      };
+      tick();
+    }
+
+    steps.forEach(s => s.addEventListener("click", () => { stop(); show(Number(s.dataset.index)); }));
+    $(".hemi-timeline").addEventListener("keydown", e => {
+      const cur = steps.findIndex(s => s.getAttribute("aria-pressed") === "true");
+      const next = e.key === "ArrowRight" ? cur + 1 : e.key === "ArrowLeft" ? cur - 1 : -1;
+      if (next < 0 || next >= history.length) return;
+      e.preventDefault();
+      stop();
+      show(next);
+      steps[next].focus();
+    });
+    $(".hemi-replay").addEventListener("click", () => play(0));
+
+    if (hemi.classList.contains("hemi-intro")) {
+      // Seats start hidden. Play from 1955 once the panel scrolls into view.
+      const start = () => requestAnimationFrame(() => { hemi.classList.remove("hemi-intro"); play(0); });
+      const io = new IntersectionObserver(entries => {
+        if (!entries.some(e => e.isIntersecting)) return;
+        io.disconnect();
+        start();
+      }, { threshold: 0.35 });
+      io.observe(hemi);
+    }
+  }
 
   // ── View count ────────────────────────────────────────────────────────────
   const vcEl = document.getElementById("hero-view-count") as HTMLElement | null;

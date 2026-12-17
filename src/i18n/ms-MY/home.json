@@ -8,12 +8,80 @@
       "data_catalogue": "Katalog Data"
     },
     "tab": {
+      "all": "Semua",
       "seats": "Kerusi",
       "candidates": "Calon",
       "parties": "Parti",
       "elections": "Pilihan Raya"
     },
+    "stats": {
+      "general_elections": "Pilihan raya umum",
+      "state_elections": "Pilihan raya negeri",
+      "candidates": "Calon dalam rekod",
+      "seats": "Kerusi Parlimen & DUN"
+    },
+    "parliament": {
+      "title": "Dewan Rakyat, dari satu pilihan raya ke pilihan raya seterusnya",
+      "seats": "kerusi",
+      "majority": "{{n}} untuk majoriti",
+      "others": "Lain-lain",
+      "replay": "Main semula",
+      "results": "Keputusan penuh"
+    },
+    "inside": {
+      "eyebrow": "Kandungan",
+      "title": "Tujuh puluh tahun pilihan raya.",
+      "title_em": "Satu tempat.",
+      "description": "Setiap pilihan raya persekutuan, negeri dan kecil sejak 1955, dihimpun, disemak oleh penilai pakar dan percuma untuk digunakan.",
+      "seats": {
+        "title": "Setiap kerusi, dan seluruh kisahnya.",
+        "description": "Keputusan untuk kesemua {{parl}} kerusi Parlimen dan {{dun}} kerusi DUN, berserta sempadan dan pengundinya.",
+        "points": [
+          { "b": "Keputusan sejak 1955,", "t": "dari satu pilihan raya ke pilihan raya seterusnya, dengan majoriti dan peratusan keluar mengundi." },
+          { "b": "Geo-sejarah", "t": "menjejak setiap kerusi melalui setiap persempadanan semula." },
+          { "b": "Pecahan pengundi", "t": "mengikut umur, jantina dan etnik." }
+        ],
+        "winner": "Pemenang",
+        "majority": "Majoriti",
+        "turnout": "Keluar mengundi",
+        "history": "Keputusan lalu"
+      },
+      "candidates": {
+        "title": "Setiap calon, setiap pertandingan.",
+        "description": "{{n}} orang telah bertanding dalam pilihan raya di Malaysia. Setiap seorang mempunyai rekod kerusi yang ditandingi, parti yang diwakili, dan keputusannya.",
+        "points": [
+          { "b": "Menang, kalah dan hilang deposit,", "t": "untuk setiap pertandingan." },
+          { "b": "Parlimen dan DUN,", "t": "kerjaya bersebelahan." },
+          { "b": "Setiap parti", "t": "yang diwakili, dari satu pilihan raya ke pilihan raya seterusnya." }
+        ],
+        "visual_title": "Paling banyak bertanding",
+        "won": "Menang",
+        "lost": "Kalah"
+      },
+      "elections": {
+        "title": "Kerusi bukan undi.",
+        "description": "Bandingkan bahagian kerusi dengan bahagian undi bagi setiap parti dan gabungan, dalam setiap pilihan raya persekutuan dan negeri sejak 1955.",
+        "points": [
+          { "b": "{{ge}} pilihan raya umum", "t": "dan {{se}} pilihan raya negeri, dengan peta dan analisis." },
+          { "b": "Setiap pilihan raya kecil", "t": "sejak yang pertama pada 1957." },
+          { "b": "Parti dan gabungan,", "t": "dijejak merentasi dekad." }
+        ],
+        "seat_share": "Bahagian kerusi",
+        "vote_share": "Bahagian undi"
+      },
+      "build": {
+        "title": "Sedia untuk anda bina.",
+        "description": "Semua di sini ialah data terbuka. Gunakannya dalam kerja anda sendiri, dengan cara yang paling sesuai.",
+        "points": [
+          { "b": "API Terbuka", "t": "dengan dokumentasi dan contoh untuk setiap titik akhir." },
+          { "b": "Query Builder", "t": "untuk bertanya soalan tentang data tanpa menulis kod." },
+          { "b": "Pelayan MCP,", "t": "supaya pembantu AI boleh membuat pertanyaan terus kepada data." },
+          { "b": "Katalog Data", "t": "untuk muat turun pukal." }
+        ]
+      }
+    },
     "latest": {
+      "eyebrow": "Terkini",
       "title": "Terokai keputusan terkini",
       "click_to_explore": "Pergi ke papan pemuka"
     },
@@ -45,6 +113,7 @@
     }
   },
     "trust": {
+      "eyebrow": "Prinsip",
       "title": "Data yang boleh dipercayai",
       "research": {
         "title": "Berasaskan penyelidikan yang teliti",
@@ -59,6 +128,7 @@
     },
     "header": "Terokai sejarah pilihan raya penuh kawasan anda",
     "title": "Sejarah pilihan raya penuh bagi ",
+    "search_all": "Cari kerusi, calon, parti atau pilihan raya",
     "search_seat": "Cari kerusi Parlimen atau DUN (cth. Bayan Baru)",
     "search_candidate": "Cari nama seorang calon (cth. Lim Kit Siang)",
     "search_party": "Cari parti atau gabungan (cth. PH, UMNO)",
