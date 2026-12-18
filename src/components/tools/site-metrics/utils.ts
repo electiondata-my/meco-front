@@ -1,5 +1,14 @@
 import { numFormat } from "@lib/helpers";
-import type { MetricKey, SiteMetricsRow } from "./types";
+import { DATE_FROM, type MetricKey, type Period, type SiteMetricsRow } from "./types";
+
+/** First date (YYYY-MM-DD) of a period. */
+export function periodStart(period: Period): string {
+  if (period === "all") return DATE_FROM;
+  const days: Record<Exclude<Period, "all">, number> = { "7d": 7, "30d": 30, "90d": 90 };
+  const d = new Date();
+  d.setDate(d.getDate() - days[period]);
+  return d.toISOString().slice(0, 10);
+}
 
 // Timestamps come as "YYYY-MM-DD HH:MM:SS"; Luxon needs ISO 8601 with T + timezone.
 export function toUtcIso(s: string): string {
@@ -53,10 +62,25 @@ export function metricTotal(rows: SiteMetricsRow[], key: MetricKey): number {
   if (key === "api_users") {
     return latestDaily(rows, key);
   }
+  // Time spent: the average visit across the period, not a sum of daily averages.
+  if (key === "avg_visit_sec") {
+    const visits = rows.reduce((sum, row) => sum + row.visits, 0);
+    const seconds = rows.reduce((sum, row) => sum + (row.avg_visit_sec ?? 0) * row.visits, 0);
+    return visits ? seconds / visits : 0;
+  }
   return rows.reduce((sum, row) => sum + rowValue(row, key), 0);
 }
 
-export function formatDaily(value: number): string {
+/** "25s", "1m 40s", "2h 5m" */
+export function formatDuration(seconds: number): string {
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
+
+export function formatDaily(value: number, key?: MetricKey): string {
+  if (key === "avg_visit_sec") return formatDuration(value);
   const formatted = numFormat(
     Math.abs(value),
     "standard",
@@ -68,7 +92,8 @@ export function formatDaily(value: number): string {
   return `+${formatted}`;
 }
 
-export function formatTotal(value: number): string {
+export function formatTotal(value: number, key?: MetricKey): string {
+  if (key === "avg_visit_sec") return formatDuration(value);
   return numFormat(value, "standard", 0, "short", "en-GB");
 }
 

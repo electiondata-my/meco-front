@@ -52,11 +52,11 @@ export default function MetricRow({
           loading ? "text-txt-black-300" : "text-txt-black-900",
         )}
       >
-        {loading ? "—" : formatDaily(daily)}
+        {loading ? "—" : formatDaily(daily, metricKey)}
       </span>
 
       <span className="text-right text-body-sm font-semibold text-txt-black-900 tabular-nums">
-        {loading ? "—" : formatTotal(total)}
+        {loading ? "—" : formatTotal(total, metricKey)}
       </span>
     </div>
   );

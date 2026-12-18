@@ -12,10 +12,11 @@ import {
   Tooltip,
 } from "chart.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Breakdowns from "@tools/site-metrics/Breakdowns";
 import MetricPanel, { ROW_COLORS, buildChartOptions } from "@tools/site-metrics/MetricPanel";
 import MetricRow, { MOBILE_METRIC_GRID } from "@tools/site-metrics/MetricRow";
 import { DATE_FROM, METRICS, PERIODS, type Period, type SiteMetricsRow } from "@tools/site-metrics/types";
-import { dailyCallout, metricTotal, yesterdayCallout } from "@tools/site-metrics/utils";
+import { dailyCallout, metricTotal, periodStart, yesterdayCallout } from "@tools/site-metrics/utils";
 
 ChartJS.register(
   CategoryScale,
@@ -28,7 +29,7 @@ ChartJS.register(
   Filler,
 );
 
-type Props = { translations: Record<string, string> };
+type Props = { translations: Record<string, string>; locale: string };
 
 function readDevicePixelRatio(): number {
   if (typeof window === "undefined") return 1;
@@ -95,7 +96,7 @@ function PeriodPills({
   );
 }
 
-export default function SiteMetricsDashboard({ translations }: Props) {
+export default function SiteMetricsDashboard({ translations, locale }: Props) {
   const t = (key: string) => translations[key] ?? key;
   const [mounted, setMounted] = useState(false);
   const [period, setPeriod] = useState<Period>("30d");
@@ -153,16 +154,12 @@ export default function SiteMetricsDashboard({ translations }: Props) {
     fetchData();
   }, [fetchData]);
 
-  const rows = useMemo(() => {
-    if (period === "all") return allRows;
-    const days: Record<Exclude<Period, "all">, number> = { "7d": 7, "30d": 30, "90d": 90 };
-    const d = new Date();
-    d.setDate(d.getDate() - days[period]);
-    const cutoff = d.toISOString().slice(0, 10);
-    return allRows.filter((row) => row.date >= cutoff);
-  }, [allRows, period]);
+  const cutoff = useMemo(() => periodStart(period), [period]);
+  const rows = useMemo(() => allRows.filter((row) => row.date >= cutoff), [allRows, cutoff]);
+  const lastDate = allRows[allRows.length - 1]?.date;
 
   const chartOptions = useMemo(() => buildChartOptions(), []);
+  const durationChartOptions = useMemo(() => buildChartOptions(true), []);
 
   const pillsProps = { period, setPeriod, loading, fetchData, t };
 
@@ -174,7 +171,7 @@ export default function SiteMetricsDashboard({ translations }: Props) {
         )}
 
         {/* Mobile layout */}
-        <div className="lg:hidden pb-8">
+        <div className="lg:hidden">
           <div className="flex flex-col items-center gap-3 px-3 py-6">
             <h1 className="font-heading text-heading-sm font-semibold text-txt-black-900">
               {t("meta.title")}
@@ -222,7 +219,7 @@ export default function SiteMetricsDashboard({ translations }: Props) {
         </div>
 
         {/* Desktop layout */}
-        <div className="hidden lg:flex lg:h-[calc(100svh-4rem)] lg:w-full lg:flex-col lg:mb-6">
+        <div className="hidden lg:flex lg:w-full lg:flex-col lg:mb-6">
           <div className="flex flex-col items-center gap-3 px-3 py-6">
             <h1 className="font-heading text-heading-sm font-semibold text-txt-black-900">
               {t("meta.title")}
@@ -230,7 +227,8 @@ export default function SiteMetricsDashboard({ translations }: Props) {
             <PeriodPills {...pillsProps} />
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-2">
+          {/* Each row is as tall as when two rows filled the screen. */}
+          <div className="grid grid-cols-3 auto-rows-[calc((100svh-12rem)/2)]">
             {METRICS.map((metric, index) => {
               const { color, colorH } = ROW_COLORS[index];
               return (
@@ -239,7 +237,7 @@ export default function SiteMetricsDashboard({ translations }: Props) {
                     title={t(metric.labelKey)}
                     dailyLabel={t("daily")}
                     yesterdayLabel={t("yesterday")}
-                    totalLabel={t("total")}
+                    totalLabel={t(metric.key === "avg_visit_sec" ? "average" : "total")}
                     metricKey={metric.key}
                     rows={rows}
                     daily={dailyCallout(rows, metric.key)}
@@ -249,7 +247,7 @@ export default function SiteMetricsDashboard({ translations }: Props) {
                     colorH={colorH}
                     loading={loading}
                     mounted={mounted}
-                    chartOptions={chartOptions}
+                    chartOptions={metric.key === "avg_visit_sec" ? durationChartOptions : chartOptions}
                     chartPixelRatio={chartPixelRatio}
                   />
                 </div>
@@ -257,6 +255,8 @@ export default function SiteMetricsDashboard({ translations }: Props) {
             })}
           </div>
         </div>
+
+        {lastDate && <Breakdowns period={period} setPeriod={setPeriod} to={lastDate} locale={locale} t={t} />}
       </div>
     </div>
   );

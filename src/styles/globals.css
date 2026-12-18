@@ -77,6 +77,25 @@ input[type="search"]::-webkit-search-results-decoration {
   scrollbar-width: none;
 }
 
+/* Thin, light scrollbar that darkens on hover */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(212 212 216) transparent;
+}
+.thin-scrollbar:hover {
+  scrollbar-color: rgb(161 161 170) transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgb(212 212 216);
+}
+.thin-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: rgb(161 161 170);
+}
+
 .mapboxgl-popup-anchor-bottom .mapboxgl-popup-tip {
   border-top-color: #18181b;
 }

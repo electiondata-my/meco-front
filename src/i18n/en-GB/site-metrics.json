@@ -8,6 +8,7 @@
   "daily": "Today",
   "yesterday": "Yesterday",
   "total": "Total",
+  "average": "Average",
   "loading": "Loading…",
   "no_data": "No data available",
   "period": {
@@ -22,9 +23,46 @@
     "dataset_downloads": "Downloads",
     "api_users": "API Users",
     "api_hits": "API Hits",
-    "data_lake_hits": "Data Lake Hits"
+    "data_lake_hits": "Data Lake Hits",
+    "visits": "Visits",
+    "time_spent": "Time Spent per User",
+    "mcp_hits": "MCP Hits"
   },
   "error": {
     "load_failed": "Failed to load site metrics"
+  },
+  "breakdown": {
+    "source": {
+      "site": "Site Views",
+      "lake": "Data Lake",
+      "api": "API",
+      "mcp": "MCP"
+    },
+    "location": "Location",
+    "countries": "Countries",
+    "devices": "Devices",
+    "browsers": "Browsers",
+    "referrers": "Referrers",
+    "clients": "Clients",
+    "files": "Files",
+    "endpoints": "Endpoints",
+    "tools": "Tools",
+    "direct": "Direct / none",
+    "unknown": "Unknown",
+    "device": {
+      "desktop": "Desktop",
+      "mobile-android": "Android",
+      "mobile-ios": "iOS",
+      "bot": "Bot"
+    },
+    "client": {
+      "browser": "Web browser",
+      "bot": "Bot / crawler",
+      "spreadsheet": "Spreadsheet / BI",
+      "cli": "Command line",
+      "other": "Other",
+      "unknown": "Unknown"
+    },
+    "others": "Others"
   }
 }

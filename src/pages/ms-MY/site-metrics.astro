@@ -23,5 +23,5 @@ const translations = flatten(ns);
   title={tr(ns, "meta.title")}
   description={tr(ns, "meta.description")}
 >
-  <SiteMetricsDashboard client:only="react" translations={translations} />
+  <SiteMetricsDashboard client:only="react" translations={translations} locale={locale} />
 </Layout>

@@ -8,6 +8,7 @@
   "daily": "Hari Ini",
   "yesterday": "Semalam",
   "total": "Jumlah",
+  "average": "Purata",
   "loading": "Memuatkan…",
   "no_data": "Tiada data",
   "period": {
@@ -22,9 +23,46 @@
     "dataset_downloads": "Muat Turun",
     "api_users": "Pengguna API",
     "api_hits": "Permintaan API",
-    "data_lake_hits": "Permintaan Data Lake"
+    "data_lake_hits": "Permintaan Data Lake",
+    "visits": "Lawatan",
+    "time_spent": "Masa Dihabiskan setiap Pengguna",
+    "mcp_hits": "Permintaan MCP"
   },
   "error": {
     "load_failed": "Gagal memuatkan metrik portal"
+  },
+  "breakdown": {
+    "source": {
+      "site": "Paparan Portal",
+      "lake": "Data Lake",
+      "api": "API",
+      "mcp": "MCP"
+    },
+    "location": "Lokasi",
+    "countries": "Negara",
+    "devices": "Peranti",
+    "browsers": "Pelayar",
+    "referrers": "Perujuk",
+    "clients": "Klien",
+    "files": "Fail",
+    "endpoints": "Titik Akhir",
+    "tools": "Alatan",
+    "direct": "Terus / tiada",
+    "unknown": "Tidak diketahui",
+    "device": {
+      "desktop": "Desktop",
+      "mobile-android": "Android",
+      "mobile-ios": "iOS",
+      "bot": "Bot"
+    },
+    "client": {
+      "browser": "Pelayar web",
+      "bot": "Bot / perangkak",
+      "spreadsheet": "Hamparan / BI",
+      "cli": "Baris arahan",
+      "other": "Lain-lain",
+      "unknown": "Tidak diketahui"
+    },
+    "others": "Lain-lain"
   }
 }

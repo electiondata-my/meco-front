@@ -8,6 +8,7 @@ import {
   chartRows,
   formatAxis,
   formatDaily,
+  formatDuration,
   formatTooltipValue,
   formatTotal,
   rowValue,
@@ -87,19 +88,19 @@ export default function MetricPanel({
           <div>
             <p className="text-body-xs text-txt-black-500">{dailyLabel}</p>
             <p className="font-heading text-body-lg font-semibold text-txt-black-900">
-              {loading ? "—" : formatDaily(daily)}
+              {loading ? "—" : formatDaily(daily, metricKey)}
             </p>
           </div>
           <div>
             <p className="text-body-xs text-txt-black-500">{yesterdayLabel}</p>
             <p className="font-heading text-body-lg font-semibold text-txt-black-900">
-              {loading ? "—" : formatDaily(yesterday)}
+              {loading ? "—" : formatDaily(yesterday, metricKey)}
             </p>
           </div>
           <div>
             <p className="text-body-xs text-txt-black-500">{totalLabel}</p>
             <p className="font-heading text-body-lg font-semibold text-txt-black-900">
-              {loading ? "—" : formatTotal(total)}
+              {loading ? "—" : formatTotal(total, metricKey)}
             </p>
           </div>
         </div>
@@ -144,10 +145,14 @@ export default function MetricPanel({
   );
 }
 
+// One colour per row of three: website, data, programmatic access.
 export const ROW_COLORS = [
   { color: COLOR.PRIMARY, colorH: COLOR.PRIMARY_H },
   { color: COLOR.PRIMARY, colorH: COLOR.PRIMARY_H },
   { color: COLOR.PRIMARY, colorH: COLOR.PRIMARY_H },
+  { color: COLOR.GREEN, colorH: COLOR.GREEN_H },
+  { color: COLOR.GREEN, colorH: COLOR.GREEN_H },
+  { color: COLOR.GREEN, colorH: COLOR.GREEN_H },
   { color: COLOR.DANGER, colorH: COLOR.DANGER_H },
   { color: COLOR.DANGER, colorH: COLOR.DANGER_H },
   { color: COLOR.DANGER, colorH: COLOR.DANGER_H },
@@ -167,7 +172,8 @@ function formatXLabel(ms: number): string {
   return DateTime.fromMillis(ms, { zone: "utc" }).toFormat("d MMM");
 }
 
-export function buildChartOptions(): ChartOptions<"line"> {
+/** Chart options; `duration` formats values as visit lengths ("1m 40s") instead of counts. */
+export function buildChartOptions(duration = false): ChartOptions<"line"> {
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -182,7 +188,7 @@ export function buildChartOptions(): ChartOptions<"line"> {
       tooltip: {
         callbacks: {
           label: (ctx) =>
-            `${ctx.dataset.label}: ${formatTooltipValue(ctx.parsed.y ?? 0)}`,
+            `${ctx.dataset.label}: ${(duration ? formatDuration : formatTooltipValue)(ctx.parsed.y ?? 0)}`,
         },
       },
     },
@@ -225,7 +231,7 @@ export function buildChartOptions(): ChartOptions<"line"> {
           maxTicksLimit: 6,
           color: COLOR.DIM,
           font: { size: 12, family: "Inter" },
-          callback: (value) => formatAxis(value),
+          callback: (value) => (duration ? formatDuration(Number(value)) : formatAxis(value)),
         },
       },
     },
