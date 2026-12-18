@@ -1,7 +1,7 @@
 import { numFormat } from "@lib/helpers";
 import type { MetricKey, SiteMetricsRow } from "./types";
 
-// Tinybird returns timestamps as "YYYY-MM-DD HH:MM:SS"; Luxon needs ISO 8601 with T + timezone.
+// Timestamps come as "YYYY-MM-DD HH:MM:SS"; Luxon needs ISO 8601 with T + timezone.
 export function toUtcIso(s: string): string {
   const withT = s.replace(" ", "T");
   return /[Zz]|[+-]\d{2}:?\d{2}$/.test(withT) ? withT : withT + "Z";

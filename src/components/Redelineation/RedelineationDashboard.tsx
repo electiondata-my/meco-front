@@ -28,6 +28,7 @@ import {
 import maxBy from "lodash/maxBy";
 import minBy from "lodash/minBy";
 import { clx, numFormat, seatSlug } from "@lib/helpers";
+import { fetchViews } from "@lib/metrics";
 
 const MAPBOX_LIGHT_STYLE = "mapbox://styles/mapbox/light-v11";
 const MAPBOX_DARK_STYLE = "mapbox://styles/mapbox/dark-v11";
@@ -400,13 +401,8 @@ const DashboardInner: FunctionComponent<DashboardProps> = ({
   const redistributionRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const token = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
-    const baseUrl = import.meta.env.PUBLIC_API_URL_TB;
-    fetch(
-      `${baseUrl}/v0/pipes/views_by_page.json?token=${token}&page_id=/redelineation`,
-    )
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then((json) => setViews(json?.data?.[0]?.hits ?? null))
+    fetchViews("/redelineation")
+      .then(setViews)
       .catch(() => setViews(null))
       .finally(() => setViewsLoading(false));
   }, []);

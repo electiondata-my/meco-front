@@ -9,6 +9,7 @@ import LiveTurnoutChart from "./LiveTurnoutChart";
 import { getTranslations, t } from "@i18n/index";
 import { CountryAndStates, MALAYSIA, SEMENANJUNG, STATES } from "@src/lib/constants";
 import { hasBallotsNotReturned } from "@src/lib/elections";
+import { METRICS_URL } from "@src/lib/metrics";
 import type { ElectionParty } from "./ElectionOverviewTable";
 import type { Timeseries } from "@src/lib/elections";
 
@@ -47,8 +48,6 @@ const { stateCode, electionName, seats, table, datesRaw, timeseries } = Astro.pr
 const locale = Astro.currentLocale ?? "en-GB";
 const isMalay = locale.startsWith("ms");
 const apiBase = import.meta.env.PUBLIC_API_URL_R2 ?? "";
-const tinybirdBaseUrl = import.meta.env.PUBLIC_API_URL_TB ?? "";
-const tinybirdToken = import.meta.env.PUBLIC_TINYBIRD_TOKEN ?? "";
 const i18n = await getTranslations(locale, ["common", "elections"]);
 const c = (key: string) => t(i18n.common ?? {}, key);
 const e = (key: string) => t(i18n.elections ?? {}, key);
@@ -1378,7 +1377,7 @@ const analysisTableMobileMinWidth = `${analysisColumnSpecs.reduce((sum, column) 
   }
 </style>
 
-<script define:vars={{ localePrefix, stateCode, electionName, tinybirdBaseUrl, tinybirdToken, viewsOneLabel, viewsOtherLabel, mobileElectionOptionsByState, selectElectionLabel }}>
+<script define:vars={{ localePrefix, stateCode, electionName, metricsUrl: METRICS_URL, viewsOneLabel, viewsOtherLabel, mobileElectionOptionsByState, selectElectionLabel }}>
   const ELECTIONS_STORAGE_KEY = "meco-elections-state";
   const mobileFilter = document.getElementById("mobile-filter");
   const filterOpen = document.getElementById("filter-open");
@@ -1389,24 +1388,20 @@ const analysisTableMobileMinWidth = `${analysisColumnSpecs.reduce((sum, column) 
   const viewsCounter = document.getElementById("views-counter");
 
   if (viewsCounter) {
-    if (!tinybirdBaseUrl || !tinybirdToken) {
-      viewsCounter.textContent = "---";
-    } else {
-      fetch(`${tinybirdBaseUrl}/v0/pipes/views_by_page.json?token=${tinybirdToken}&page_id=/elections`)
-        .then((response) => (response.ok ? response.json() : Promise.reject()))
-        .then((payload) => {
-          const views = payload?.data?.[0]?.hits;
-          if (typeof views !== "number") {
-            viewsCounter.textContent = "---";
-            return;
-          }
-          const formatted = views.toLocaleString("en-MY");
-          viewsCounter.textContent = `${formatted} ${views === 1 ? viewsOneLabel : viewsOtherLabel}`;
-        })
-        .catch(() => {
+    fetch(`${metricsUrl}/views`)
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((payload) => {
+        const views = payload?.sections?.["/elections"];
+        if (typeof views !== "number") {
           viewsCounter.textContent = "---";
-        });
-    }
+          return;
+        }
+        const formatted = views.toLocaleString("en-MY");
+        viewsCounter.textContent = `${formatted} ${views === 1 ? viewsOneLabel : viewsOtherLabel}`;
+      })
+      .catch(() => {
+        viewsCounter.textContent = "---";
+      });
   }
 
   function closeMobileFilter() {

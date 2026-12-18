@@ -134,8 +134,6 @@ const candidateSearchLabel = h("search_candidate") || "Search candidate…";
 const partySearchLabel     = h("search_party")     || "Search party…";
 const electionSearchLabel  = h("search_election")  || "Search election…";
 
-const tbToken = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
-const tbHost  = import.meta.env.PUBLIC_API_URL_TB;
 ---
 
 <Layout title="ElectionData.MY" description={h("hero.description")}>
@@ -162,7 +160,7 @@ const tbHost  = import.meta.env.PUBLIC_API_URL_TB;
           <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
           <path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd" />
         </svg>
-        <span id="hero-view-count" data-token={tbToken} data-host={tbHost}>---</span>
+        <span id="hero-view-count">---</span>
       </p>
     </div>
   </section>
@@ -370,6 +368,8 @@ const tbHost  = import.meta.env.PUBLIC_API_URL_TB;
 </style>
 
 <script>
+  import { fetchViews } from "@lib/metrics";
+
   // ── Tabs ──────────────────────────────────────────────────────────────────
   const tabBtns  = document.querySelectorAll<HTMLButtonElement>(".tab-btn");
   const tabPanels = document.querySelectorAll<HTMLElement>(".tab-panel");
@@ -548,15 +548,10 @@ const tbHost  = import.meta.env.PUBLIC_API_URL_TB;
   // ── View count ────────────────────────────────────────────────────────────
   const vcEl = document.getElementById("hero-view-count") as HTMLElement | null;
   if (vcEl) {
-    const { token, host } = vcEl.dataset as { token?: string; host?: string };
-    if (token && host) {
-      fetch(`${host}/v0/pipes/views_by_page.json?token=${token}&page_id=sitewide`)
-        .then(r => r.json())
-        .then(data => {
-          const views = data?.data?.[0]?.hits;
-          if (views != null) vcEl.textContent = `${Number(views).toLocaleString()} views`;
-        })
-        .catch(() => {});
-    }
+    fetchViews("sitewide")
+      .then(views => {
+        if (views != null) vcEl.textContent = `${views.toLocaleString()} views`;
+      })
+      .catch(() => {});
   }
 </script>

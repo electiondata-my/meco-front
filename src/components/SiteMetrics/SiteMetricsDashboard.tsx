@@ -1,4 +1,5 @@
 import { clx } from "@lib/helpers";
+import { METRICS_URL } from "@lib/metrics";
 import {
   CategoryScale,
   Chart as ChartJS,
@@ -27,7 +28,7 @@ ChartJS.register(
   Filler,
 );
 
-type Props = { tbBase: string; token: string; translations: Record<string, string> };
+type Props = { translations: Record<string, string> };
 
 function readDevicePixelRatio(): number {
   if (typeof window === "undefined") return 1;
@@ -94,7 +95,7 @@ function PeriodPills({
   );
 }
 
-export default function SiteMetricsDashboard({ tbBase, token, translations }: Props) {
+export default function SiteMetricsDashboard({ translations }: Props) {
   const t = (key: string) => translations[key] ?? key;
   const [mounted, setMounted] = useState(false);
   const [period, setPeriod] = useState<Period>("30d");
@@ -130,7 +131,7 @@ export default function SiteMetricsDashboard({ tbBase, token, translations }: Pr
   }, []);
 
   const fetchData = useCallback(() => {
-    const url = `${tbBase}/v0/pipes/site_metrics.json?token=${token}&date_from=${DATE_FROM}`;
+    const url = `${METRICS_URL}/site-metrics?from=${DATE_FROM}`;
 
     setLoading(true);
     setError(null);
@@ -146,7 +147,7 @@ export default function SiteMetricsDashboard({ tbBase, token, translations }: Pr
         setError(e instanceof Error ? e.message : "Failed to load site metrics");
       })
       .finally(() => setLoading(false));
-  }, [tbBase, token]);
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -158,7 +159,7 @@ export default function SiteMetricsDashboard({ tbBase, token, translations }: Pr
     const d = new Date();
     d.setDate(d.getDate() - days[period]);
     const cutoff = d.toISOString().slice(0, 10);
-    return allRows.filter((row) => row["timeseries.date"] >= cutoff);
+    return allRows.filter((row) => row.date >= cutoff);
   }, [allRows, period]);
 
   const chartOptions = useMemo(() => buildChartOptions(), []);

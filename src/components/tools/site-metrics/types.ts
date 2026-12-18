@@ -2,7 +2,7 @@ export type Period = "7d" | "30d" | "90d" | "all";
 export const PERIODS: Period[] = ["7d", "30d", "90d", "all"];
 
 export interface SiteMetricsRow {
-  "timeseries.date": string;
+  date: string;
   views: number;
   queries: number;
   downloads: number;
@@ -11,7 +11,7 @@ export interface SiteMetricsRow {
   lake_hits: number;
 }
 
-export type MetricKey = keyof Omit<SiteMetricsRow, "timeseries.date">;
+export type MetricKey = keyof Omit<SiteMetricsRow, "date">;
 
 export const DATE_FROM = "2026-01-27";
 

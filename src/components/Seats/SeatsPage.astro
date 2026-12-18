@@ -58,8 +58,6 @@ const mapboxToken = import.meta.env.PUBLIC_MAPBOX_TOKEN ?? "";
 const mapboxAccount = import.meta.env.PUBLIC_MAPBOX_ACCOUNT ?? "";
 const apiBase = import.meta.env.PUBLIC_API_URL_R2 ?? "";
 const r2Url = apiBase;
-const tbToken = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
-const tbHost = import.meta.env.PUBLIC_API_URL_TB;
 
 // Parse seat display name and state from "P.096 Kuala Selangor, Selangor"
 const commaIdx = seatName.lastIndexOf(", ");
@@ -128,7 +126,7 @@ const boundaryAttribution =
           <path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
           <path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd" />
         </svg>
-        <span id="seat-view-count" data-token={tbToken} data-host={tbHost}>---</span>
+        <span id="seat-view-count">---</span>
       </p>
     </div>
   </section>
@@ -513,19 +511,18 @@ const boundaryAttribution =
       }
     }
   });
+</script>
 
-  // Tinybird view count
+<script>
+  import { fetchViews } from "@lib/metrics";
+
+  // View count
   const vcEl = document.getElementById("seat-view-count");
   if (vcEl) {
-    const { token, host } = vcEl.dataset;
-    if (token && host) {
-      fetch(`${host}/v0/pipes/views_by_page.json?token=${token}&page_id=/seats`)
-        .then(r => r.json())
-        .then(data => {
-          const views = data?.data?.[0]?.hits;
-          if (views != null) vcEl.textContent = `${Number(views).toLocaleString()} views`;
-        })
-        .catch(() => {});
-    }
+    fetchViews("/seats")
+      .then(views => {
+        if (views != null) vcEl.textContent = `${views.toLocaleString()} views`;
+      })
+      .catch(() => {});
   }
 </script>

@@ -34,9 +34,8 @@ interface Window {
 
 interface ImportMetaEnv {
   readonly PUBLIC_APP_URL: string;
-  readonly PUBLIC_API_URL_TB: string;
+  readonly PUBLIC_METRICS_URL: string;
   readonly PUBLIC_API_URL_R2: string;
-  readonly PUBLIC_TINYBIRD_TOKEN: string;
   readonly PUBLIC_MAPBOX_ACCOUNT: string;
   readonly PUBLIC_MAPBOX_TOKEN: string;
   readonly PUBLIC_AUTH_URL: string;

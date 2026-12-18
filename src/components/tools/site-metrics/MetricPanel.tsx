@@ -118,7 +118,7 @@ export default function MetricPanel({
                 {
                   label: title,
                   data: chartRows(rows, metricKey).map((row) => ({
-                    x: toUtcIso(`${row["timeseries.date"]} 00:00:00`),
+                    x: toUtcIso(`${row.date} 00:00:00`),
                     y: rowValue(row, metricKey),
                   })),
                   borderColor: color,

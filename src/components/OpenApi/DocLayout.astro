@@ -160,17 +160,13 @@ const next = currentIndex < ALL_PAGES.length - 1 ? ALL_PAGES[currentIndex + 1] :
 
   <!-- Live API stats fetch -->
   <script>
+    import { METRICS_URL } from "@lib/metrics";
+
     (async function () {
-      const token = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
-      if (!token) return;
       try {
-        const res = await fetch(
-          `https://api.us-west-2.aws.tinybird.co/v0/pipes/api_stats_summary.json?token=${token}`,
-        );
+        const res = await fetch(`${METRICS_URL}/api-stats`);
         if (!res.ok) return;
-        const data = await res.json();
-        const stats = data?.data?.[0];
-        if (!stats) return;
+        const stats = await res.json();
         const el = document.getElementById("api-stats");
         const text = document.getElementById("api-stats-text");
         if (!el || !text) return;

@@ -17,13 +17,11 @@ function flatten(obj: Record<string, any>, prefix = ""): Record<string, string> 
 }
 
 const translations = flatten(ns);
-const tbBase = import.meta.env.PUBLIC_API_URL_TB;
-const token = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
 ---
 
 <Layout
   title={tr(ns, "meta.title")}
   description={tr(ns, "meta.description")}
 >
-  <SiteMetricsDashboard client:only="react" tbBase={tbBase} token={token} translations={translations} />
+  <SiteMetricsDashboard client:only="react" translations={translations} />
 </Layout>

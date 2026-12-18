@@ -36,8 +36,7 @@ Copy `.env.example` to `.env` and fill in the required values before running the
 | Variable                    | Required | Default                                | Description                                                   |
 | --------------------------- | -------- | -------------------------------------- | ------------------------------------------------------------- |
 | `PUBLIC_APP_URL`            | ✅       | https://electiondata.my                | Client-side base app domain                                   |
-| `PUBLIC_API_URL_TB`         | ⬜️       | https://api.us-west-2.aws.tinybird.co  | Tinybird API base URL                                         |
-| `PUBLIC_TINYBIRD_TOKEN`     | ⬜️      | (private, get your own)                | Tinybird token for analytics                                  |
+| `PUBLIC_METRICS_URL`        | ⬜️       | https://metrics.electiondata.my        | Analytics Worker base URL; no token needed                    |
 | `PUBLIC_API_URL_R2`         | ✅       | https://internal.electiondata.my       | Static assets served via Cloudflare R2; no token needed       |
 | `PUBLIC_MAPBOX_ACCOUNT`     | ✅       | (private, get your own)                | Mapbox account ID; map features won't work without this       |
 | `PUBLIC_MAPBOX_TOKEN`       | ✅       | (private, get your own)                | Mapbox API access token; map features won't work without this |

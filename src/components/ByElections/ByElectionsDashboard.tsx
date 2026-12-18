@@ -15,6 +15,7 @@ import SectionGrid from "@components/Section/section-grid";
 import { clx, numFormat, toDate } from "@lib/helpers";
 import { CountryAndStates, STATES, MALAYSIA } from "@lib/constants";
 import { hasBallotsNotReturned } from "@lib/elections";
+import { fetchViews } from "@lib/metrics";
 import { ArrowsPointingOutIcon, ChevronDownIcon, EyeIcon } from "@heroicons/react/20/solid";
 import { CheckCircleIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { matchSorter } from "match-sorter";
@@ -92,14 +93,8 @@ const ByElectionsDashboard: FunctionComponent<ByElectionsDashboardProps> = ({
   const [viewsLoading, setViewsLoading] = useState(true);
 
   useEffect(() => {
-    const token = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
-    const baseUrl = import.meta.env.PUBLIC_API_URL_TB;
-    if (!token || !baseUrl) { setViewsLoading(false); return; }
-    fetch(
-      `${baseUrl}/v0/pipes/views_by_page.json?token=${token}&page_id=/byelections`,
-    )
-      .then(r => (r.ok ? r.json() : Promise.reject()))
-      .then(d => setViews(d?.data?.[0]?.hits ?? null))
+    fetchViews("/byelections")
+      .then(setViews)
       .catch(() => setViews(null))
       .finally(() => setViewsLoading(false));
   }, []);

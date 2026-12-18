@@ -26,6 +26,7 @@ import {
   TableCellsIcon,
 } from "@heroicons/react/20/solid";
 import { clx } from "@lib/helpers";
+import { fetchCatalogueStats, postEvent } from "@lib/metrics";
 import { useDuckDB } from "@tools/query-builder/useDuckDB";
 import {
   VirtualDuckDBTable,
@@ -86,8 +87,6 @@ interface Props {
   id: string;
   category: string;
   subcategory: string;
-  tbToken: string;
-  tbHost: string;
 }
 
 type Tab = "preview" | "methodology" | "variables";
@@ -231,10 +230,6 @@ function prepareCatalogueQuery(sql: string, tableName: string, parquetFilename: 
   const unquoted     = new RegExp(`\\b${tableName}\\b`, "gi");
   const replacement  = `'${parquetFilename}'`;
   return sql.replace(singleQuoted, replacement).replace(unquoted, replacement);
-}
-
-function toIsoSeconds(date = new Date()): string {
-  return date.toISOString().replace(/\.\d{3}Z$/u, "");
 }
 
 interface CitationAuthor {
@@ -510,8 +505,6 @@ export default function DataCatalogueShow({
   id,
   category,
   subcategory,
-  tbToken,
-  tbHost,
 }: Props) {
   const data = rawData as unknown as CatalogueData;
 
@@ -540,59 +533,26 @@ export default function DataCatalogueShow({
 
   const isDbReady = !!db && !initializing && !dbError;
 
-  const appendTinybirdEvent = useCallback(
-    (name: "edmy_views" | "edmy_downloads", payload: Record<string, string>) => {
-      if (!tbToken || !tbHost) return;
-      fetch(`${tbHost}/v0/events?name=${name}&format=json`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${tbToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-        keepalive: true,
-      }).catch(() => {});
-    },
-    [tbToken, tbHost],
-  );
-
   const trackDownload = useCallback(
     (fileFormat: string) => {
       setDownloadCount((count) => (count == null ? count : count + 1));
-      appendTinybirdEvent("edmy_downloads", {
-        id,
-        file_format: fileFormat,
-        timestamp: toIsoSeconds(),
-      });
+      postEvent({ type: "catalogue_download", id, format: fileFormat });
     },
-    [appendTinybirdEvent, id],
+    [id],
   );
 
   // Fetch and log data catalogue analytics
   useEffect(() => {
-    if (!tbToken || !tbHost) return;
     setViewCount((count) => (count == null ? count : count + 1));
-    appendTinybirdEvent("edmy_views", {
-      id,
-      type: "data-catalogue",
-      timestamp: toIsoSeconds(),
-    });
+    postEvent({ type: "catalogue_view", id });
 
-    fetch(`${tbHost}/v0/pipes/views_by_dc.json?token=${tbToken}&id=${id}`)
-      .then((r) => r.json())
-      .then((d) => setViewCount(d?.data?.[0]?.hits ?? null))
-      .catch(() => {});
-
-    fetch(`${tbHost}/v0/pipes/downloads_by_dc_format.json?token=${tbToken}&id=${id}`)
-      .then((r) => r.json())
-      .then((d) => {
-        const total = Array.isArray(d?.data)
-          ? d.data.reduce((sum: number, row: { downloads?: number }) => sum + Number(row.downloads ?? 0), 0)
-          : null;
-        setDownloadCount(total);
+    fetchCatalogueStats(id)
+      .then(({ views, downloads }) => {
+        setViewCount(views);
+        setDownloadCount(downloads);
       })
       .catch(() => {});
-  }, [tbToken, tbHost, id, appendTinybirdEvent]);
+  }, [id]);
 
   const fieldTypeMap = useMemo(() => {
     const map: Record<string, string> = {};

@@ -50,8 +50,6 @@ const { data, category, subcategory } = Astro.props as {
   subcategory: string;
 };
 
-const tbToken       = import.meta.env.PUBLIC_TINYBIRD_TOKEN ?? "";
-const tbHost        = import.meta.env.PUBLIC_API_URL_TB ?? "";
 const mapboxToken   = import.meta.env.PUBLIC_MAPBOX_TOKEN ?? "";
 const mapboxAccount = import.meta.env.PUBLIC_MAPBOX_ACCOUNT ?? "";
 
@@ -71,8 +69,6 @@ const catalogueType  = (data.catalogue_type as string) ?? "";
       id={id}
       category={category}
       subcategory={subcategory}
-      tbToken={tbToken}
-      tbHost={tbHost}
       mapboxToken={mapboxToken}
       mapboxAccount={mapboxAccount}
     />
@@ -83,8 +79,6 @@ const catalogueType  = (data.catalogue_type as string) ?? "";
       id={id}
       category={category}
       subcategory={subcategory}
-      tbToken={tbToken}
-      tbHost={tbHost}
     />
   )}
 </Layout>

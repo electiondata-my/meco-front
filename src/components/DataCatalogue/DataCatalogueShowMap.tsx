@@ -19,6 +19,7 @@ import {
   TableCellsIcon,
 } from "@heroicons/react/20/solid";
 import { clx } from "@lib/helpers";
+import { fetchCatalogueStats, postEvent } from "@lib/metrics";
 
 hljs.registerLanguage("bash", bash);
 hljs.registerLanguage("python", python);
@@ -85,8 +86,6 @@ interface Props {
   id: string;
   category: string;
   subcategory: string;
-  tbToken: string;
-  tbHost: string;
   mapboxToken: string;
   mapboxAccount: string;
 }
@@ -216,10 +215,6 @@ function formatAuthorsHarvard(author: string): string {
 function formatAuthorsBibTeX(author: string): string {
   const formatted = parseCitationAuthors(author).map(formatAuthorFull);
   return formatted.length > 0 ? formatted.join(" and ") : author.trim();
-}
-
-function toIsoSeconds(date = new Date()): string {
-  return date.toISOString().replace(/\.\d{3}Z$/u, "");
 }
 
 function toColorExpr(value: string): string | [string, string] {
@@ -489,8 +484,6 @@ export default function DataCatalogueShowMap({
   id,
   category,
   subcategory,
-  tbToken,
-  tbHost,
   mapboxToken,
   mapboxAccount,
 }: Props) {
@@ -501,60 +494,24 @@ export default function DataCatalogueShowMap({
   const [viewCount,     setViewCount]     = useState<number | null>(null);
   const [downloadCount, setDownloadCount] = useState<number | null>(null);
 
-  const appendTinybirdEvent = useCallback(
-    (name: "edmy_views" | "edmy_downloads", payload: Record<string, string>) => {
-      if (!tbToken || !tbHost) return;
-      fetch(`${tbHost}/v0/events?name=${name}&format=json`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${tbToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-        keepalive: true,
-      }).catch(() => {});
-    },
-    [tbToken, tbHost],
-  );
-
   const trackDownload = useCallback(
     (fileFormat: string) => {
       setDownloadCount((count) => (count == null ? count : count + 1));
-      appendTinybirdEvent("edmy_downloads", {
-        id,
-        file_format: fileFormat,
-        timestamp: toIsoSeconds(),
-      });
+      postEvent({ type: "catalogue_download", id, format: fileFormat });
     },
-    [appendTinybirdEvent, id],
+    [id],
   );
 
   useEffect(() => {
-    if (!tbToken || !tbHost) return;
-    appendTinybirdEvent("edmy_views", {
-      id,
-      type: "data-catalogue",
-      timestamp: toIsoSeconds(),
-    });
+    postEvent({ type: "catalogue_view", id });
 
-    fetch(`${tbHost}/v0/pipes/views_by_dc.json?token=${tbToken}&id=${id}`)
-      .then((r) => r.json())
-      .then((d) => setViewCount(d?.data?.[0]?.hits ?? null))
-      .catch(() => {});
-
-    fetch(`${tbHost}/v0/pipes/downloads_by_dc_format.json?token=${tbToken}&id=${id}`)
-      .then((r) => r.json())
-      .then((d) => {
-        const total = Array.isArray(d?.data)
-          ? d.data.reduce(
-              (sum: number, row: { downloads?: number }) => sum + Number(row.downloads ?? 0),
-              0,
-            )
-          : null;
-        setDownloadCount(total);
+    fetchCatalogueStats(id)
+      .then(({ views, downloads }) => {
+        setViewCount(views);
+        setDownloadCount(downloads);
       })
       .catch(() => {});
-  }, [tbToken, tbHost, id, appendTinybirdEvent]);
+  }, [id]);
 
   const { geoparquet, geojson, topojson, flatgeobuf, kml } = data.download;
   const mapOpts = data.display_options.map;

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Transition } from "@headlessui/react";
 import { clx, numFormat } from "@lib/helpers";
+import { fetchViews } from "@lib/metrics";
 import { sql as sqlLang, StandardSQL } from "@codemirror/lang-sql";
 import { format as formatSql } from "sql-formatter";
 import {
@@ -843,12 +844,8 @@ export default function QueryBuilderDashboard() {
   }, []);
 
   useEffect(() => {
-    const token = import.meta.env.PUBLIC_TINYBIRD_TOKEN;
-    fetch(
-      `https://api.us-west-2.aws.tinybird.co/v0/pipes/views_by_page.json?token=${token}&page_id=/query-run`,
-    )
-      .then((r) => r.json())
-      .then((d) => setQueryCount(d?.data?.[0]?.hits ?? null))
+    fetchViews("/query-run")
+      .then(setQueryCount)
       .catch(() => setQueryCount(null));
   }, []);
 
